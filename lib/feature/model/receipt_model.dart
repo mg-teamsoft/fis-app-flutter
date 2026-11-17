@@ -7,6 +7,9 @@ final class ModelReceipt {
     required this.transactionDate,
     this.customerUserId,
     this.status,
+    this.vatAmount,
+    this.vatRate,
+    this.vatBreakdown = const [],
   });
 
   factory ModelReceipt.fromJson(Map<String, dynamic> json) {
@@ -35,6 +38,16 @@ final class ModelReceipt {
         json['userId']?.toString(),
       ]),
       status: json['status']?.toString(),
+      vatRate: double.tryParse(json['vatRate']?.toString() ?? ''),
+      vatAmount: json['vatAmount'] == null
+          ? null
+          : double.tryParse(json['vatAmount'].toString()),
+      vatBreakdown: (json['vatBreakdown'] is List)
+          ? (json['vatBreakdown'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(ReceiptVatBreakdown.fromJson)
+              .toList()
+          : const [],
     );
   }
 
@@ -55,4 +68,22 @@ final class ModelReceipt {
   final DateTime? transactionDate;
   final String? customerUserId;
   final String? status;
+
+  /// Null means VAT was not provided; zero is a known zero VAT amount.
+  final double? vatAmount;
+  final double? vatRate;
+  final List<ReceiptVatBreakdown> vatBreakdown;
+}
+
+final class ReceiptVatBreakdown {
+  const ReceiptVatBreakdown({required this.vatRate, required this.vatAmount});
+
+  factory ReceiptVatBreakdown.fromJson(Map<String, dynamic> json) =>
+      ReceiptVatBreakdown(
+        vatRate: double.tryParse(json['vatRate']?.toString() ?? ''),
+        vatAmount: double.tryParse(json['vatAmount']?.toString() ?? ''),
+      );
+
+  final double? vatRate;
+  final double? vatAmount;
 }

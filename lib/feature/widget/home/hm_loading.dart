@@ -3,6 +3,9 @@ part of '../../page/home_page.dart';
 final class _LoadingHome extends StatelessWidget {
   const _LoadingHome({
     required this.dateString,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
+    required this.onOpenExpenses,
     required this.summary,
     required this.reload,
     required this.size,
@@ -12,6 +15,9 @@ final class _LoadingHome extends StatelessWidget {
   final Future<void> Function() reload;
   final Size size;
   final String dateString;
+  final VoidCallback? onPreviousMonth;
+  final VoidCallback? onNextMonth;
+  final VoidCallback onOpenExpenses;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +50,9 @@ final class _LoadingHome extends StatelessWidget {
                 size: size,
                 model: snapshot.data!,
                 dateString: dateString,
+                onPreviousMonth: onPreviousMonth,
+                onNextMonth: onNextMonth,
+                onOpenExpenses: onOpenExpenses,
               ),
             ],
           ),

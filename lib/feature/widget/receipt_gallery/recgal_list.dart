@@ -63,201 +63,116 @@ class _ReceiptsListState extends State<_ReceiptsList> {
     final dateFormatter = DateFormat('d MMMM', 'tr_TR');
     final currencyFormatter =
         NumberFormat.currency(locale: 'tr_TR', symbol: '₺');
-
+    final colors = context.colorScheme;
     final groups = _buildGroups();
 
-    // Auto-expand the most recent month on first build
     if (!_didInitialExpand && groups.isNotEmpty) {
       _expandedMonths.add(groups.first.label);
       _didInitialExpand = true;
     }
 
     return ListView.builder(
-      padding: const ThemePadding.marginBottom32(),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       itemCount: groups.length,
       itemBuilder: (context, index) {
         final group = groups[index];
-        final isExpanded = _expandedMonths.contains(group.label);
-        final currentPage = _pagePerMonth[group.label] ?? 0;
         final totalItems = group.items.length;
-        final needsPagination = totalItems >= _kPageSize;
         final totalPages = (totalItems / _kPageSize).ceil();
-
-        // Calculate paginated slice
-        final startIndex = needsPagination ? currentPage * _kPageSize : 0;
-        final endIndex = needsPagination
-            ? (startIndex + _kPageSize).clamp(0, totalItems)
-            : totalItems;
+        final currentPage =
+            (_pagePerMonth[group.label] ?? 0).clamp(0, totalPages - 1);
+        final startIndex = currentPage * _kPageSize;
+        final endIndex = (startIndex + _kPageSize).clamp(0, totalItems);
         final visibleItems = group.items.sublist(startIndex, endIndex);
 
         return Padding(
-          padding: const ThemePadding.horizontalSymmetricMedium(),
+          padding: const EdgeInsets.only(bottom: 12),
           child: Card(
+            margin: EdgeInsets.zero,
             elevation: 0,
+            clipBehavior: Clip.antiAlias,
+            color: colors.surfaceContainerLow,
             shape: RoundedRectangleBorder(
               borderRadius: ThemeRadius.circular16,
-              side: BorderSide(
-                color: context.colorScheme.outline.withValues(alpha: 0.15),
-              ),
+              side: BorderSide(color: colors.onSurface.withValues(alpha: 0.08)),
             ),
-            clipBehavior: Clip.antiAlias,
-            color: context.colorScheme.surface,
-            child: Column(
+            child: ExpansionTile(
+              key: ValueKey(group.label),
+              initiallyExpanded: _expandedMonths.contains(group.label),
+              onExpansionChanged: (expanded) {
+                if (expanded) {
+                  _expandedMonths.add(group.label);
+                } else {
+                  _expandedMonths.remove(group.label);
+                }
+              },
+              tilePadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              childrenPadding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              textColor: colors.onSurface,
+              collapsedTextColor: colors.onSurface,
+              iconColor: colors.onSurfaceVariant,
+              collapsedIconColor: colors.onSurfaceVariant,
+              leading: Icon(
+                Icons.calendar_month_outlined,
+                color: colors.onSurfaceVariant,
+              ),
+              title: Text(
+                group.label,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text('$totalItems fiş'),
               children: [
-                // ── Month Header (tap to expand/collapse) ──
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      if (isExpanded) {
-                        _expandedMonths.remove(group.label);
-                      } else {
-                        _expandedMonths.add(group.label);
-                      }
-                    });
-                  },
-                  child: Padding(
-                    padding: const ThemePadding.horizontalSymmetric(),
+                Divider(
+                  height: 1,
+                  color: colors.onSurface.withValues(alpha: 0.08),
+                ),
+                const SizedBox(height: 12),
+                ...visibleItems.map((receipt) {
+                  final date = receipt.transactionDate;
+                  return _ReceiptListTile(
+                    summary: receipt,
+                    dateText: date == null
+                        ? 'Tarih bilgisi yok'
+                        : dateFormatter.format(date),
+                    amountText: currencyFormatter.format(receipt.totalAmount),
+                    onOpenDetails: widget.onOpenDetails,
+                  );
+                }),
+                if (totalPages > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
                     child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          isExpanded
-                              ? Icons.expand_less_rounded
-                              : Icons.expand_more_rounded,
-                          color: context.colorScheme.primary,
-                          size: ThemeSize.iconLarge,
+                        IconButton(
+                          tooltip: 'Önceki sayfa',
+                          onPressed: currentPage > 0
+                              ? () => setState(() {
+                                    _pagePerMonth[group.label] =
+                                        currentPage - 1;
+                                  })
+                              : null,
+                          icon: const Icon(Icons.chevron_left_rounded),
                         ),
-                        const SizedBox(width: ThemeSize.spacingM),
-                        Expanded(
-                          child: ThemeTypography.titleMedium(
-                            context,
-                            group.label,
-                            color: context.colorScheme.primary,
-                            weight: FontWeight.w600,
-                          ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text('${currentPage + 1} / $totalPages'),
                         ),
-                        Container(
-                          padding: const ThemePadding.all8(),
-                          decoration: BoxDecoration(
-                            color: context.colorScheme.primaryContainer
-                                .withValues(alpha: 0.6),
-                            borderRadius: ThemeRadius.circular12,
-                          ),
-                          child: ThemeTypography.labelMedium(
-                            context,
-                            '$totalItems Fiş',
-                            color: context.colorScheme.onPrimaryContainer,
-                            weight: FontWeight.w600,
-                          ),
+                        IconButton(
+                          tooltip: 'Sonraki sayfa',
+                          onPressed: currentPage < totalPages - 1
+                              ? () => setState(() {
+                                    _pagePerMonth[group.label] =
+                                        currentPage + 1;
+                                  })
+                              : null,
+                          icon: const Icon(Icons.chevron_right_rounded),
                         ),
                       ],
                     ),
                   ),
-                ),
-
-                // ── Expanded Content ──
-                AnimatedCrossFade(
-                  firstChild: const SizedBox.shrink(),
-                  secondChild: Column(
-                    children: [
-                      Divider(
-                        height: 1,
-                        color:
-                            context.colorScheme.outline.withValues(alpha: 0.12),
-                      ),
-                      // Receipt tiles
-                      ...visibleItems.map((receipt) {
-                        final date = receipt.transactionDate;
-                        final dateText = date != null
-                            ? dateFormatter.format(date)
-                            : 'Tarih bilgisi yok';
-                        return Padding(
-                          padding:
-                              const ThemePadding.horizontalSymmetricMedium(),
-                          child: _ReceiptListTile(
-                            summary: receipt,
-                            dateText: dateText,
-                            amountText:
-                                currencyFormatter.format(receipt.totalAmount),
-                            onOpenDetails: widget.onOpenDetails,
-                          ),
-                        );
-                      }),
-
-                      // ── Pagination Controls ──
-                      if (needsPagination)
-                        Padding(
-                          padding: const ThemePadding.marginBottom12(),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              IconButton(
-                                onPressed: currentPage > 0
-                                    ? () {
-                                        setState(() {
-                                          _pagePerMonth[group.label] =
-                                              currentPage - 1;
-                                        });
-                                      }
-                                    : null,
-                                icon: Icon(
-                                  Icons.chevron_left_rounded,
-                                  color: currentPage > 0
-                                      ? context.colorScheme.primary
-                                      : context.colorScheme.outline
-                                          .withValues(alpha: 0.3),
-                                ),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: currentPage > 0
-                                      ? context.colorScheme.primaryContainer
-                                          .withValues(alpha: 0.3)
-                                      : null,
-                                ),
-                              ),
-                              Padding(
-                                padding: const ThemePadding
-                                    .horizontalSymmetricMedium(),
-                                child: ThemeTypography.bodyMedium(
-                                  context,
-                                  '${currentPage + 1} / $totalPages',
-                                  weight: FontWeight.w600,
-                                  color: context.colorScheme.onSurface,
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: currentPage < totalPages - 1
-                                    ? () {
-                                        setState(() {
-                                          _pagePerMonth[group.label] =
-                                              currentPage + 1;
-                                        });
-                                      }
-                                    : null,
-                                icon: Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: currentPage < totalPages - 1
-                                      ? context.colorScheme.primary
-                                      : context.colorScheme.outline
-                                          .withValues(alpha: 0.3),
-                                ),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: currentPage < totalPages - 1
-                                      ? context.colorScheme.primaryContainer
-                                          .withValues(alpha: 0.3)
-                                      : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  crossFadeState: isExpanded
-                      ? CrossFadeState.showSecond
-                      : CrossFadeState.showFirst,
-                  duration:
-                      const Duration(milliseconds: 350), // ← animation speed
-                  sizeCurve: Curves.easeIn, // ← animation curve
-                ),
               ],
             ),
           ),

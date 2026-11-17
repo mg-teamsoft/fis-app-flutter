@@ -28,8 +28,9 @@ mixin _ConnectionHome on State<PageHome> {
     super.initState();
     _homeService = HomeService();
     _scrollCtrl = ScrollController();
-    _futureSummary = _homeService.fetchSummary();
-    _date = DateTime.now();
+    final now = DateTime.now();
+    _date = DateTime(now.year, now.month);
+    _futureSummary = _homeService.fetchSummary(month: _date);
     _dateString = '${_months[_date.month - 1]} ${_date.year}';
   }
 
@@ -45,10 +46,34 @@ mixin _ConnectionHome on State<PageHome> {
     super.dispose();
   }
 
+  bool get _canGoBack {
+    final now = DateTime.now();
+    return _date.isAfter(DateTime(now.year, now.month - 12));
+  }
+
+  bool get _canGoForward {
+    final now = DateTime.now();
+    return _date.isBefore(DateTime(now.year, now.month));
+  }
+
+  void _changeMonth(int offset) {
+    final next = DateTime(_date.year, _date.month + offset);
+    final now = DateTime.now();
+    if (next.isAfter(DateTime(now.year, now.month)) ||
+        next.isBefore(DateTime(now.year, now.month - 12))) {
+      return;
+    }
+    setState(() {
+      _date = next;
+      _dateString = '${_months[_date.month - 1]} ${_date.year}';
+      _futureSummary = _homeService.fetchSummary(month: _date);
+    });
+  }
+
   Future<void> _reload() async {
     if (!mounted) return;
     setState(() {
-      _futureSummary = _homeService.fetchSummary();
+      _futureSummary = _homeService.fetchSummary(month: _date);
     });
     try {
       await _futureSummary;

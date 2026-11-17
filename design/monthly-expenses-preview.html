@@ -1,0 +1,83 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html{color-scheme:light}body{margin:0;background:#edf2ef}#monthly-expense-design{padding:0!important}.phone{border-radius:0!important}</style></head><body><div id="monthly-expense-design" class="viz-dotted-background">
+  <style>
+    #monthly-expense-design { padding:24px 0; color-scheme:light dark; }
+    #monthly-expense-design .phone { --ink:light-dark(#182322,#edf4f1); --sub:light-dark(#697873,#a8b6b1); --surface:light-dark(#ffffff,#1b2723); --bg:light-dark(#f5f8f6,#121b18); --line:light-dark(#e5ece8,#304039); --green:light-dark(#26785b,#70cea7); --soft:light-dark(#dceee5,#294f40); font:14px/1.5 system-ui,sans-serif; color:var(--ink); background:var(--bg); max-width:410px; margin:auto; border-radius:28px; overflow:hidden; }
+    #monthly-expense-design * { box-sizing:border-box; }
+    #monthly-expense-design .top { display:flex; align-items:center; gap:14px; padding:22px 20px; background:var(--surface); }
+    #monthly-expense-design button { font:inherit; cursor:pointer; color:inherit; }
+    #monthly-expense-design .back { border:0; background:transparent; width:40px; height:44px; display:grid; place-items:center; }
+    #monthly-expense-design h2 { font-size:18px; font-weight:600; margin:0; }
+    #monthly-expense-design p { margin:0; }
+    #monthly-expense-design .sub { color:var(--sub); font-size:12px; }
+    #monthly-expense-design .content { padding:24px 20px 32px; }
+    #monthly-expense-design .month { text-align:center; color:var(--sub); }
+    #monthly-expense-design .total { text-align:center; font-size:32px; font-weight:650; letter-spacing:-1px; margin:4px 0; }
+    #monthly-expense-design .caption { text-align:center; color:var(--sub); font-size:12px; }
+    #monthly-expense-design .chart { margin-top:26px; padding:20px 14px 14px; background:var(--surface); border-radius:20px; }
+    #monthly-expense-design .charttitle { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; gap:8px; }
+    #monthly-expense-design .plot { display:flex; height:180px; gap:8px; }
+    #monthly-expense-design .axis { display:flex; flex-direction:column; justify-content:space-between; color:var(--sub); font-size:11px; padding-bottom:22px; min-width:32px; }
+    #monthly-expense-design .bars { flex:1; min-width:0; display:grid; grid-template-columns:repeat(30,minmax(0,1fr)); align-items:end; gap:3px; border-bottom:1px solid var(--line); background:repeating-linear-gradient(to top,transparent 0,transparent 51px,var(--line) 52px,transparent 53px); padding-bottom:0; margin-bottom:22px; }
+    #monthly-expense-design .bar { height:100%; min-width:0; display:flex; align-items:end; background:transparent; border:0; padding:0; position:relative; }
+    #monthly-expense-design .bar span { width:100%; background:var(--soft); border-radius:4px 4px 0 0; transition:height .2s,background .2s; }
+    #monthly-expense-design .bar[aria-pressed=true] span { background:var(--green); }
+    #monthly-expense-design .ticks { display:flex; justify-content:space-between; color:var(--sub); font-size:11px; margin:-14px 0 0 40px; }
+    #monthly-expense-design .hint { margin-top:14px; font-size:12px; color:var(--sub); }
+    #monthly-expense-design .dayheading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:26px 0 14px; }
+    #monthly-expense-design .dayheading h3 { font-size:16px; margin:0; font-weight:600; }
+    #monthly-expense-design .daytotal { font-size:20px; font-weight:600; }
+    #monthly-expense-design .list { background:var(--surface); border-radius:18px; padding:0 16px; }
+    #monthly-expense-design .receipt { display:flex; justify-content:space-between; align-items:center; padding:17px 0; gap:12px; border-bottom:1px solid var(--line); }
+    #monthly-expense-design .receipt:last-child { border:0; }
+    #monthly-expense-design .amount { white-space:nowrap; font-weight:600; }
+    #monthly-expense-design .empty { padding:24px 0; color:var(--sub); text-align:center; }
+    #monthly-expense-design .demo { text-align:center; padding-top:20px; color:var(--sub); font-size:11px; }
+  </style>
+  <section class="phone" aria-label="Aylık harcama detay ekranı tasarımı">
+    <header class="top"><button class="back" aria-label="Ana sayfaya dön"><span aria-hidden="true" style="font-size:24px">←</span></button><div><h2>Harcama detayları</h2><p class="sub">Aylık Birikim</p></div></header>
+    <div class="content">
+      <p class="month">Kasım 2026</p><p class="total" id="expense-month-total"></p><p class="caption">Bu ayki toplam harcama</p>
+      <section class="chart" aria-label="Kasım ayı günlük harcama grafiği">
+        <div class="charttitle"><strong>Günlük harcamalar</strong><span class="sub">₺ / gün</span></div>
+        <div class="plot"><div class="axis"><span>1.500</span><span>1.000</span><span>500</span><span>0</span></div><div class="bars" id="expense-bars"></div></div>
+        <div class="ticks"><span>1</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span></div>
+        <p class="hint">Detayları görmek için bir güne dokun.</p>
+      </section>
+      <section aria-live="polite"><div class="dayheading"><div><h3 id="expense-day"></h3><p class="sub" id="expense-count"></p></div><p class="daytotal" id="expense-day-total"></p></div><div class="list" id="expense-list"></div></section>
+      <p class="demo">Tasarım önizlemesi · Örnek veriler</p>
+    </div>
+  </section>
+  <script>
+    (() => {
+      const root = document.getElementById('monthly-expense-design');
+      const values = [320,180,0,745,235,420,1120,0,285,560,195,890,310,0,680,245,1245,0,0,0,0,0,0,0,0,0,0,0,0,0];
+      const money = n => new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(n);
+      let selected = 17;
+      const saved = window.openai?.widgetState;
+      if (saved?.modelContent?.day >= 1 && saved.modelContent.day <= 30) selected = saved.modelContent.day;
+      const bars = root.querySelector('#expense-bars');
+      values.forEach((value,index) => {
+        const b = document.createElement('button');
+        b.className = 'bar'; b.type = 'button';
+        b.setAttribute('aria-label',`${index+1} Kasım: ${money(value)}`);
+        b.innerHTML = `<span style="height:${Math.max(value/1500*100,2)}%"></span>`;
+        b.addEventListener('click',()=> { selected=index+1; render(); window.openai?.setWidgetState?.({modelContent:{day:selected,month:'2026-11'},privateContent:null})?.catch(()=>{}); });
+        bars.appendChild(b);
+      });
+      root.querySelector('#expense-month-total').textContent = money(values.reduce((a,b)=>a+b,0));
+      function render() {
+        [...bars.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===selected)));
+        root.querySelector('#expense-day').textContent = `${selected} Kasım 2026`;
+        const value = values[selected-1];
+        const receipts = selected===17 ? [['Migros','Market · 14:32',785],['Shell','Akaryakıt · 10:15',460]] : value ? [['Örnek işletme','Alışveriş · 12:30',value]] : [];
+        root.querySelector('#expense-count').textContent = `${receipts.length} harcama`;
+        root.querySelector('#expense-day-total').textContent = money(value);
+        root.querySelector('#expense-list').innerHTML = receipts.length ? receipts.map(r=>`<div class="receipt"><div><p>${r[0]}</p><p class="sub">${r[1]}</p></div><p class="amount">${money(r[2])}</p></div>`).join('') : '<p class="empty">Bu güne ait harcama bulunmuyor.</p>';
+      }
+      root.querySelector('.back').addEventListener('click',()=> { selected=17; render(); });
+      window.addEventListener('openai:set_globals',e=> { const d=e.detail?.globals?.widgetState?.modelContent?.day; if (d>=1&&d<=30) {selected=d;render();} });
+      render();
+    })();
+  </script>
+</div>
+</body></html>

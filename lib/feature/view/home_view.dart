@@ -5,11 +5,17 @@ final class _HomeView extends StatelessWidget {
     required this.model,
     required this.size,
     required this.dateString,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
+    required this.onOpenExpenses,
   });
 
   final ModelHome model;
   final Size size;
   final String dateString;
+  final VoidCallback? onPreviousMonth;
+  final VoidCallback? onNextMonth;
+  final VoidCallback onOpenExpenses;
 
   @override
   Widget build(BuildContext context) {
@@ -19,6 +25,9 @@ final class _HomeView extends StatelessWidget {
         _HomeHeader(
           model: model,
           dateString: dateString,
+          onPreviousMonth: onPreviousMonth,
+          onNextMonth: onNextMonth,
+          onOpenExpenses: onOpenExpenses,
         ),
         _HomeActions(
           size: size,

@@ -6,14 +6,24 @@ import 'package:fis_app_flutter/feature/model/receipt_detail_model.dart';
 import 'package:fis_app_flutter/feature/model/receipt_model.dart';
 
 class ReceiptApiService {
-  final _api = ApiClient();
+  ReceiptApiService({Dio? dio}) : _dio = dio ?? ApiClient().dio;
 
-  Future<List<ModelReceipt>> listReceipts({String? customerId}) async {
+  final Dio _dio;
+
+  Future<List<ModelReceipt>> listReceipts({
+    String? customerId,
+    DateTime? month,
+  }) async {
     final normalizedCustomerId = customerId?.trim();
     final response =
         normalizedCustomerId == null || normalizedCustomerId.isEmpty
-            ? await _api.dio.get<dynamic>('/api/receipts/listReceiptListItems')
-            : await _api.dio.post<dynamic>(
+            ? await _dio.get<dynamic>(
+                '/api/receipts/listReceiptListItems',
+                queryParameters: month == null
+                    ? null
+                    : {'year': month.year, 'month': month.month},
+              )
+            : await _dio.post<dynamic>(
                 '/api/supervisor/customers/receipts',
                 data: {'customerUserId': normalizedCustomerId},
               );
@@ -54,8 +64,8 @@ class ReceiptApiService {
     final normalizedCustomerUserId = customerUserId?.trim();
     final response =
         normalizedCustomerUserId == null || normalizedCustomerUserId.isEmpty
-            ? await _api.dio.get<dynamic>('/api/receipts/$id')
-            : await _api.dio.post<dynamic>(
+            ? await _dio.get<dynamic>('/api/receipts/$id')
+            : await _dio.post<dynamic>(
                 '/api/supervisor/customers/receipts/$id',
                 data: {'customerUserId': normalizedCustomerUserId},
               );
@@ -83,7 +93,7 @@ class ReceiptApiService {
   Future<Map<String, dynamic>> createReceipt(
     Map<String, dynamic> payload,
   ) async {
-    final res = await _api.dio.post<dynamic>('/api/receipts', data: payload);
+    final res = await _dio.post<dynamic>('/api/receipts', data: payload);
 
     if (res.data is Map) {
       return Map<String, dynamic>.from(res.data as Map);

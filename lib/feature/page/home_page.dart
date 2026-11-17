@@ -4,6 +4,7 @@ import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/home_service.dart';
 import 'package:fis_app_flutter/app/widget/twice_button.dart';
 import 'package:fis_app_flutter/feature/model/home_model.dart';
+import 'package:fis_app_flutter/feature/page/monthly_expenses_page.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -32,6 +33,13 @@ class _PageHomeState extends State<PageHome> with _ConnectionHome {
       reload: _reload,
       size: _size,
       dateString: _dateString,
+      onPreviousMonth: _canGoBack ? () => _changeMonth(-1) : null,
+      onNextMonth: _canGoForward ? () => _changeMonth(1) : null,
+      onOpenExpenses: () => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => PageMonthlyExpenses(month: _date),
+        ),
+      ),
     );
   }
 }

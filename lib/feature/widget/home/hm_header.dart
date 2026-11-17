@@ -1,10 +1,19 @@
 part of '../../page/home_page.dart';
 
 final class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.dateString, required this.model});
+  const _HomeHeader({
+    required this.dateString,
+    required this.model,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
+    required this.onOpenExpenses,
+  });
 
   final ModelHome model;
   final String dateString;
+  final VoidCallback? onPreviousMonth;
+  final VoidCallback? onNextMonth;
+  final VoidCallback onOpenExpenses;
 
   @override
   Widget build(BuildContext context) {
@@ -28,10 +37,43 @@ final class _HomeHeader extends StatelessWidget {
           weight: FontWeight.w900,
           color: context.colorScheme.onSurface,
         ),
-        ThemeTypography.bodyMedium(
-          context,
-          dateString,
-          color: context.colorScheme.onSurface.withValues(alpha: 0.7),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 48,
+              height: 48,
+              child: onPreviousMonth == null
+                  ? null
+                  : IconButton(
+                      tooltip: 'Önceki ay',
+                      onPressed: onPreviousMonth,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+            ),
+            Flexible(
+              child: Semantics(
+                liveRegion: true,
+                child: ThemeTypography.bodyMedium(
+                  context,
+                  dateString,
+                  textAlign: TextAlign.center,
+                  color: context.colorScheme.onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 48,
+              height: 48,
+              child: onNextMonth == null
+                  ? null
+                  : IconButton(
+                      tooltip: 'Sonraki ay',
+                      onPressed: onNextMonth,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+            ),
+          ],
         ),
         const SizedBox(height: ThemeSize.spacingXs),
         ThemeTypography.h2(
@@ -42,13 +84,25 @@ final class _HomeHeader extends StatelessWidget {
           color: context.colorScheme.onSurface,
         ),
         const SizedBox(height: ThemeSize.spacingM),
-        _TargetProgressRing(
-          progress: usageFraction,
-          percentageText: percentageText,
-          hasLimit: hasMonthlyLimit,
-          limitText: hasMonthlyLimit
-              ? currencyFormatter.format(model.monthlyLimitAmount)
-              : 'Limit tanımlı değil',
+        Semantics(
+          button: true,
+          label: 'Günlük harcama detaylarını aç',
+          child: InkWell(
+            key: const ValueKey('open-monthly-expenses'),
+            onTap: onOpenExpenses,
+            borderRadius: BorderRadius.circular(24),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: _TargetProgressRing(
+                progress: usageFraction,
+                percentageText: percentageText,
+                hasLimit: hasMonthlyLimit,
+                limitText: hasMonthlyLimit
+                    ? currencyFormatter.format(model.monthlyLimitAmount)
+                    : 'Limit tanımlı değil',
+              ),
+            ),
+          ),
         ),
       ],
     );
