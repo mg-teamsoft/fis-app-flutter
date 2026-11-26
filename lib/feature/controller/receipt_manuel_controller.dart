@@ -65,7 +65,7 @@ mixin _ConnectionReceiptManuel on State<PageReceiptManuel> {
     final total = double.tryParse(
       _totalAmountController.text.trim().replaceAll(',', '.'),
     );
-    final rate = int.tryParse(_selectedKdvRate ?? '');
+    final rate = double.tryParse(_selectedKdvRate ?? '');
     if (total == null || rate == null || rate == 0) {
       setState(() {
         _kdvAmountController.text = '';
@@ -361,7 +361,7 @@ mixin _ConnectionReceiptManuel on State<PageReceiptManuel> {
             _kdvAmountController.text.trim().replaceAll(',', '.'),
           ) ??
           0.0;
-      final vatRate = int.tryParse(_selectedKdvRate ?? '') ?? 0;
+      final vatRate = double.tryParse(_selectedKdvRate ?? '') ?? 0;
       final transactionDate = DateFormat('dd.MM.yyyy').format(_selectedDate!);
       debugPrint(
         '[ManualForm][_save] parsed values: total=$totalAmount vatAmount=$vatAmount vatRate=$vatRate date=$transactionDate',

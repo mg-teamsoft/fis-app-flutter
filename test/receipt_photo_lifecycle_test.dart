@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -30,6 +31,18 @@ void main() {
     );
     interceptor = InterceptorsWrapper(
       onRequest: (options, handler) {
+        if (options.path == '/api/receipts/vat-rates') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'vatRates': [1, 10, 20],
+              },
+            ),
+          );
+          return;
+        }
         handler.resolve(
           Response<Map<String, dynamic>>(
             requestOptions: options,
@@ -70,6 +83,7 @@ void main() {
       MaterialApp(
         theme: ThemeApp.light,
         home: PageReceiptResult(items: items),
+        routes: {'/home': (_) => const Scaffold(body: Text('Ana sayfa'))},
       ),
     );
     await tester.pump();
@@ -78,6 +92,10 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump();
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pump();
     expect(find.byType(PhotoView), findsNWidgets(2));
     expect(
@@ -97,6 +115,18 @@ void main() {
     }
     interceptor = InterceptorsWrapper(
       onRequest: (options, handler) {
+        if (options.path == '/api/receipts/vat-rates') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'vatRates': [1, 10, 20],
+              },
+            ),
+          );
+          return;
+        }
         final writing = options.path == '/api/excel/write';
         if (writing) writes++;
         handler.resolve(
@@ -141,8 +171,89 @@ void main() {
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 4));
   });
+
+  for (final leaveEarly in [false, true]) {
+    testWidgets(
+        'successful Excel write navigates safely, leaveEarly=$leaveEarly',
+        (tester) async {
+      ApiClient().dio.interceptors.remove(interceptor);
+      for (final item in items) {
+        item.key = item.jobId;
+      }
+      var writes = 0;
+      interceptor = InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final writing = options.path == '/api/excel/write';
+          if (writing) writes++;
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: writing
+                  ? {'status': 'success'}
+                  : options.path.endsWith('vat-rates')
+                      ? {
+                          'vatRates': [1, 10, 20],
+                        }
+                      : {
+                          'status': 'done',
+                          'needsReview': false,
+                          'receipt': {
+                            'businessName': 'Test Market',
+                            'transactionDate': '2026-11-10',
+                            'totalAmount': 810,
+                            'kdvAmount': 134.24,
+                            'vatRate': 0,
+                            'vatBreakdown': [
+                              {'vatRate': 10, 'vatAmount': 0.91},
+                              {'vatRate': 20, 'vatAmount': 133.33},
+                            ],
+                          },
+                        },
+            ),
+          );
+        },
+      );
+      ApiClient().dio.interceptors.insert(0, interceptor);
+      await showResults(tester);
+      final approve = find.text("Onayla ve Excel'e Yaz");
+      await tester.ensureVisible(approve);
+      await tester.runAsync(() => tester.tap(approve));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+      expect(writes, 2);
+      expect(find.byType(PhotoView), findsNothing);
+      if (leaveEarly) {
+        unawaited(
+          Navigator.of(tester.element(find.byType(PageReceiptResult)))
+              .push<void>(
+            MaterialPageRoute(
+              builder: (_) => const Scaffold(body: Text('Excel dosyaları')),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 3200)),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(
+        find.text(leaveEarly ? 'Excel dosyaları' : 'Ana sayfa'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+  }
 
   testWidgets('receipt selection can be toggled off and on', (tester) async {
     await showResults(tester);
@@ -155,6 +266,7 @@ void main() {
     await tester.pump();
     expect(tester.widget<Checkbox>(checkbox).value, isTrue);
     await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
 
   testWidgets(
@@ -180,12 +292,14 @@ void main() {
     expect(find.byType(PhotoView), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('closing the result page safely releases photo controllers',
       (tester) async {
     await showResults(tester);
     await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
@@ -199,6 +313,18 @@ void main() {
     var secondPolled = false;
     interceptor = InterceptorsWrapper(
       onRequest: (options, handler) {
+        if (options.path == '/api/receipts/vat-rates') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'vatRates': [1, 10, 20],
+              },
+            ),
+          );
+          return;
+        }
         if (options.path.endsWith('job-0')) {
           pending = handler;
           pendingOptions = options;
@@ -239,5 +365,6 @@ void main() {
     expect(find.byType(PhotoView), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
 }

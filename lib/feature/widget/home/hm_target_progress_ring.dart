@@ -59,7 +59,7 @@ class _TargetProgressRingState extends State<_TargetProgressRing> {
                   const SizedBox(height: ThemeSize.spacingXs),
                   ThemeTypography.bodyLarge(
                     context,
-                    widget.hasLimit ? 'Hedef' : 'Limit yok',
+                    widget.hasLimit ? 'Hedef Oranı' : 'Limit yok',
                     weight: FontWeight.w600,
                     color: context.colorScheme.onSurface.withValues(alpha: 0.3),
                   ),
@@ -68,7 +68,14 @@ class _TargetProgressRingState extends State<_TargetProgressRing> {
             ),
           ),
         ),
-        const SizedBox(height: ThemeSize.spacingM),
+        const SizedBox(height: ThemeSize.spacingS),
+        ThemeTypography.bodyLarge(
+          context,
+          'Hedef Limiti',
+          weight: FontWeight.w600,
+          color: context.colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(height: ThemeSize.spacingXs),
         ThemeTypography.h4(
           context,
           widget.limitText,

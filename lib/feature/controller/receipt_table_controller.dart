@@ -2,6 +2,7 @@ part of '../page/receipt_table_page.dart';
 
 mixin _ConnectionReceiptTable on State<PageReceiptTable> {
   late Map<String, dynamic> _current;
+  late List<Map<String, dynamic>> _vatRows;
 
   late final TextEditingController _businessName;
   late final TextEditingController _date;
@@ -13,8 +14,50 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
   late final TextEditingController _vat;
   late final TextEditingController _total;
 
-  Map<String, dynamic>? get _extras =>
-      _pick<Map<String, dynamic>>(['Diğer Alanlar']);
+  final Set<String> _editedFields = {};
+
+  String? _warningOf(String key) {
+    final extras = _current['Diğer Alanlar'];
+    final raw = _current['extractionWarnings'] ??
+        (extras is Map ? extras['extractionWarnings'] : null);
+    final warnings = raw is List ? raw.whereType<String>().toSet() : <String>{};
+    if (_editedFields.contains(key)) {
+      if (key == 'businessTaxNo') {
+        if (RegExp(r'^\d{10,11}$').hasMatch(_businessTaxNo.text.trim())) {
+          return null;
+        }
+      } else if (key == 'businessName') {
+        if (_businessName.text.trim().isNotEmpty) return null;
+      } else if (key == 'vatAmount') {
+        final value = VatDetail.number(_vat.text);
+        if (value != null && value.isFinite && value >= 0) return null;
+      } else if (key == 'vatBreakdown') {
+        if (_vatRows.isNotEmpty && VatDetail.errors(_vatRows).isEmpty) {
+          return null;
+        }
+      }
+    }
+    switch (key) {
+      case 'businessName':
+        if (warnings.contains('incomplete_business_name')) {
+          return 'İşletme adını kontrol edin.';
+        }
+      case 'businessTaxNo':
+        if (warnings.contains('invalid_business_tax_number')) {
+          return 'Vergi numarası eksik veya hatalı; kontrol edin.';
+        }
+      case 'vatAmount':
+        if (warnings.contains('model_vat_disagrees_with_ocr') ||
+            warnings.contains('vat_total_label_unreadable')) {
+          return 'Toplam KDV tutarını fişten kontrol edin.';
+        }
+      case 'vatBreakdown':
+        if (warnings.contains('vat_table_not_verified')) {
+          return 'KDV oran ve tutarlarını fişten kontrol edin.';
+        }
+    }
+    return null;
+  }
 
   List<
       ({
@@ -90,14 +133,6 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
           err: _errorOf('paymentType', _paymentType)
         ),
         (
-          label: 'KDV (%)',
-          key: 'vatRate',
-          ctrl: _vatRate,
-          highlight: false,
-          readOnly: false,
-          err: _errorOf('vatRate', _vatRate, numeric: true)
-        ),
-        (
           label: 'Vergi No',
           key: 'businessTaxNo',
           ctrl: _businessTaxNo,
@@ -112,6 +147,15 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
     super.initState();
     _current = Map<String, dynamic>.from(widget.data);
     _initControllers();
+    _vatRows = VatDetail.parse(_current['vatBreakdown'])
+        .map((r) => r.toJson())
+        .toList();
+    final oldRate = VatDetail.number(_vatRate.text);
+    if (_vatRows.isEmpty && oldRate != null && oldRate > 0) {
+      _vatRows.add(
+        {'vatRate': oldRate, 'vatAmount': VatDetail.number(_vat.text) ?? 0},
+      );
+    }
   }
 
   void _initControllers() {
@@ -162,7 +206,21 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
       _vat,
       _total,
     ]) {
-      ctrl.addListener(_onScalarChanged);
+      ctrl.addListener(() {
+        final keys = {
+          _businessName: 'businessName',
+          _date: 'transactionDate',
+          _receiptNo: 'receiptNumber',
+          _transType: 'transactionType',
+          _paymentType: 'paymentType',
+          _vatRate: 'vatRate',
+          _businessTaxNo: 'businessTaxNo',
+          _vat: 'vatAmount',
+          _total: 'totalAmount',
+        };
+        _editedFields.add(keys[ctrl]!);
+        _onScalarChanged();
+      });
     }
   }
 
@@ -233,6 +291,7 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
       'totalAmount',
     ].forEach(_current.remove);
     widget.onChanged?.call(Map<String, dynamic>.from(_current));
+    setState(() {});
   }
 
   String? _errorOf(
@@ -242,8 +301,10 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
     bool numeric = false,
   }) {
     final val = ctrl.text.trim();
-    final numValue = double.tryParse(val);
+    final numValue = double.tryParse(val.replaceAll(',', '.'));
 
+    final warning = _warningOf(key);
+    if (warning != null) return warning;
     if (!widget.showErrors) return null;
 
     if (required && val.isEmpty) {

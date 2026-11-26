@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/receipt_api_service.dart';
 import 'package:fis_app_flutter/feature/model/receipt_detail_model.dart';
+import 'package:fis_app_flutter/feature/widget/vat/vat_edit_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 

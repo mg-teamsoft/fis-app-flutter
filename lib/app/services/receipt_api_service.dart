@@ -10,6 +10,35 @@ class ReceiptApiService {
 
   final Dio _dio;
 
+  Future<List<double>> getVatRates() async {
+    final response = await _dio.get<dynamic>('/api/receipts/vat-rates');
+    final dynamic body = response.data is String
+        ? jsonDecode(response.data as String)
+        : response.data;
+    if (body is! Map<String, dynamic> || body['vatRates'] is! List) {
+      throw const FormatException('Geçersiz KDV oranı yanıtı');
+    }
+    return (body['vatRates'] as List<dynamic>)
+        .map((dynamic rate) => (rate as num).toDouble())
+        .toSet()
+        .toList()
+      ..sort();
+  }
+
+  Future<void> updateVat(
+    String id,
+    List<Map<String, dynamic>> rows,
+    double total,
+  ) async {
+    await _dio.patch<dynamic>(
+      '/api/receipts/$id',
+      data: {
+        'vatBreakdown': rows,
+        'vatAmount': total,
+      },
+    );
+  }
+
   Future<List<ModelReceipt>> listReceipts({
     String? customerId,
     DateTime? month,

@@ -3,7 +3,10 @@ part of '../../page/receipt_table_page.dart';
 class _ReceiptTableMainField extends StatelessWidget {
   const _ReceiptTableMainField({
     required this.scalarRows,
+    required this.vatEditor,
   });
+
+  final Widget vatEditor;
 
   final List<
       ({
@@ -27,6 +30,8 @@ class _ReceiptTableMainField extends StatelessWidget {
         children: [
           for (int i = 0; i < scalarRows.length; i++) ...[
             _ReceiptTableTextRow(row: i, scalarRows: scalarRows),
+            if (scalarRows[i].key == 'vatAmount')
+              Padding(padding: const EdgeInsets.all(12), child: vatEditor),
             if (i < scalarRows.length - 1) const Divider(height: 1),
           ],
         ],

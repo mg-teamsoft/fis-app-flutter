@@ -1,3 +1,5 @@
+import 'package:fis_app_flutter/model/vat_detail.dart';
+
 enum ReceiptCategory {
   food('YİYECEK'),
   meal('YEMEK'),
@@ -23,6 +25,7 @@ class ReceiptDetail {
     required this.transactionType,
     required this.paymentType,
     required this.imageUrl,
+    this.vatBreakdown = const [],
   });
   factory ReceiptDetail.fromJson(Map<String, dynamic> json) {
     DateTime? parseDate(dynamic value) {
@@ -52,6 +55,7 @@ class ReceiptDetail {
       totalAmount: parseDouble(json['totalAmount']),
       vatAmount: parseDouble(json['vatAmount']),
       vatRate: parseDouble(json['vatRate']),
+      vatBreakdown: VatDetail.parse(json['vatBreakdown']),
       transactionDate: parseDate(json['transactionDate']),
       transactionType: json['transactionType']?.toString(),
       paymentType: json['paymentType']?.toString(),
@@ -63,6 +67,7 @@ class ReceiptDetail {
   final double totalAmount;
   final double vatAmount;
   final double vatRate;
+  final List<VatDetail> vatBreakdown;
   final DateTime? transactionDate;
   final String? transactionType;
   final String? paymentType;

@@ -20,7 +20,6 @@ final class _HomeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      spacing: ThemeSize.spacingL,
       children: [
         _HomeHeader(
           model: model,
@@ -29,9 +28,11 @@ final class _HomeView extends StatelessWidget {
           onNextMonth: onNextMonth,
           onOpenExpenses: onOpenExpenses,
         ),
+        const SizedBox(height: ThemeSize.spacingS),
         _HomeActions(
           size: size,
         ),
+        const SizedBox(height: ThemeSize.spacingL),
         _HomeRecentReceipts(model: model),
       ],
     );

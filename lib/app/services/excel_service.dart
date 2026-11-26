@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
+import 'package:fis_app_flutter/model/vat_detail.dart';
 
 class ExcelService {
   final _api = ApiClient();
@@ -86,6 +87,14 @@ class ExcelService {
       receiptJson['vatRate'] ?? receiptJson['kdvRate'] ?? nestedVatRate,
     );
 
+    final breakdown = receiptJson['vatBreakdown'];
+    if (breakdown is List && breakdown.isNotEmpty) {
+      final errors = VatDetail.errors(breakdown);
+      if (vatAmount == null || !vatAmount.isFinite || vatAmount < 0) {
+        errors.add('Geçerli bir toplam KDV girin.');
+      }
+      return errors.isEmpty ? null : errors.join('\n');
+    }
     if (vatAmount == null || vatAmount <= 0) {
       return "KDV tutarı 0'dan büyük olmalıdır. Excel'e yazılmadı.";
     }

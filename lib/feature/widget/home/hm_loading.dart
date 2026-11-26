@@ -44,7 +44,7 @@ final class _LoadingHome extends StatelessWidget {
           onRefresh: reload,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const ThemePadding.all20(),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             children: [
               _HomeView(
                 size: size,

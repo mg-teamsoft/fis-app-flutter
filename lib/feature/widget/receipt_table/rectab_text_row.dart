@@ -54,7 +54,7 @@ class _ReceiptTableTextRowState extends State<_ReceiptTableTextRow> {
   }) {
     final scalarRow = widget.scalarRows[widget.row];
     final val = scalarRow.ctrl.text.trim();
-    final numValue = double.tryParse(val);
+    final numValue = double.tryParse(val.replaceAll(',', '.'));
     _hasError = false;
     _err = null;
 
@@ -71,8 +71,8 @@ class _ReceiptTableTextRowState extends State<_ReceiptTableTextRow> {
       _hasError = numeric && (numValue == null || numValue <= 0);
       _err = _hasError ? 'KDV oranı 0 dan büyük olmalıdır' : null;
     } else if (scalarRow.key == 'vatAmount') {
-      _hasError = numeric && (numValue == null || numValue <= 0);
-      _err = _hasError ? 'KDV tutarı 0 dan büyük olmalıdır' : null;
+      _hasError = numeric && (numValue == null || numValue < 0);
+      _err = _hasError ? 'KDV tutarı negatif olamaz' : null;
     } else if (scalarRow.key == 'totalAmount') {
       _hasError = numeric && (numValue == null || numValue < 0);
       _err = _hasError ? 'Toplam tutar 0 dan büyük veya eşit olmalıdır' : null;
@@ -85,6 +85,10 @@ class _ReceiptTableTextRowState extends State<_ReceiptTableTextRow> {
     } else if (scalarRow.key == 'paymentType') {
       _hasError = required && val.isEmpty;
       _err = _hasError ? 'Ödeme türü boş olamaz' : null;
+    }
+    if (scalarRow.err != null) {
+      _hasError = true;
+      _err = scalarRow.err;
     }
   }
 

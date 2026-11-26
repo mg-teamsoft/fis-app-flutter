@@ -31,6 +31,8 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
     'receiptNumber',
     'transactionDate',
     'products',
+    'extractionWarnings',
+    'vatBreakdown',
     'vatAmount',
     'kdvAmount',
     'totalAmount',
@@ -260,8 +262,16 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
     requireField('İşlem Tarihi', 'İşlem Tarihi');
     requireField('Toplam Tutar', 'Toplam Tutar');
     requireNumeric('Toplam Tutar', 'Toplam Tutar');
-    requirePositiveNumber('KDV Tutarı', 'KDV Tutarı');
-    requirePositiveNumber('KDV (%)', 'KDV Oranı');
+    final vat = _parseNumber(receipt['KDV Tutarı']);
+    if (vat == null || !vat.isFinite || vat < 0) {
+      errors.add('KDV tutarı sıfır veya pozitif bir sayı olmalıdır.');
+    }
+    final breakdown = receipt['vatBreakdown'];
+    if (breakdown is List && breakdown.isNotEmpty) {
+      errors.addAll(VatDetail.errors(breakdown));
+    } else {
+      requirePositiveNumber('KDV (%)', 'KDV Oranı');
+    }
 
     final products = receipt['Ürünler'];
     if (products is List) {
@@ -418,7 +428,7 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
 
     if (okCount > 0 && _items.isEmpty) {
       await Future<void>.delayed(const Duration(seconds: 3));
-      if (!context.mounted) return;
+      if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
       await Navigator.of(context).pushNamedAndRemoveUntil(
         '/home',
         (route) => route.isFirst,
@@ -453,6 +463,8 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
     }
 
     put('Fiş No', raw['receiptNumber']);
+    put('vatBreakdown', raw['vatBreakdown']);
+    put('extractionWarnings', raw['extractionWarnings']);
     // vatAmount is the standard key; fall back to legacy kdvAmount
     put('KDV Tutarı', raw['vatAmount'] ?? raw['kdvAmount']);
     // vatRate is a top-level numeric field
@@ -534,7 +546,9 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
     final containsLocalizedKey =
         source.keys.any((key) => _localizedReceiptKeys.contains(key));
     if (!containsLocalizedKey) {
-      final normalized = Map<String, dynamic>.from(source);
+      final normalized = Map<String, dynamic>.from(source)
+        ..remove('extractionWarnings');
+      normalized['vatAmount'] ??= normalized['kdvAmount'];
       for (final key in ['vatAmount', 'vatRate', 'totalAmount']) {
         final parsed = _parseNumber(normalized[key]);
         if (parsed != null) normalized[key] = parsed;
@@ -543,6 +557,9 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
     }
 
     final normalized = <String, dynamic>{};
+    if (source['vatBreakdown'] is List) {
+      normalized['vatBreakdown'] = source['vatBreakdown'];
+    }
     void put(String key, dynamic value) {
       if (value == null) return;
       normalized[key] = value;
@@ -598,7 +615,9 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
     final extras =
         source['Diğer Alanlar'] ?? source['digerAlanlar'] ?? source['diger'];
     if (extras is Map) {
-      normalized.addAll(Map<String, dynamic>.from(extras));
+      normalized.addAll(
+        Map<String, dynamic>.from(extras)..remove('extractionWarnings'),
+      );
     }
 
     return normalized;

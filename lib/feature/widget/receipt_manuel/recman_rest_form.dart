@@ -63,12 +63,34 @@ class _ReceiptManuelRestForm extends StatefulWidget {
 class __ReceiptManuelRestFormState extends State<_ReceiptManuelRestForm> {
   ReceiptCategory? _selectedCategory;
   String _paymentType = 'cash';
+  List<String> _vatRates = [];
+  bool _rateError = false;
 
   @override
   void initState() {
     super.initState();
     _selectedCategory = widget.selectedCategory;
     _paymentType = widget.paymentType;
+    unawaited(_loadVatRates());
+  }
+
+  Future<void> _loadVatRates() async {
+    try {
+      final rates = await ReceiptApiService().getVatRates();
+      if (!mounted) return;
+      setState(() {
+        _vatRates = rates
+            .map((rate) => rate.toString().replaceFirst(RegExp(r'\.0$'), ''))
+            .toList();
+        _rateError = false;
+      });
+    } on Exception catch (_) {
+      if (mounted) {
+        setState(() {
+          _rateError = true;
+        });
+      }
+    }
   }
 
   @override
@@ -175,11 +197,20 @@ class __ReceiptManuelRestFormState extends State<_ReceiptManuelRestForm> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const _FieldLabel('KDV Oranı (%)'),
+                      if (_rateError)
+                        TextButton(
+                          onPressed: _loadVatRates,
+                          child: const Text('Oranlar yüklenemedi. Tekrar dene'),
+                        ),
                       const SizedBox(height: ThemeSize.spacingS),
                       _DropdownFieldBox(
                         value: widget.selectedKdvRate,
                         hintText: 'Oran Seç',
-                        items: const ['1', '8', '10', '18', '20'],
+                        items: {
+                          ..._vatRates,
+                          if (widget.selectedKdvRate != null)
+                            widget.selectedKdvRate!,
+                        }.toList(),
                         onChanged: (value) {
                           widget.onKdvRateChanged(value);
                         },

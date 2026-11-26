@@ -196,7 +196,11 @@ mixin _ConnectionReceiptProcess on State<PageReceiptProcess> {
         '/receipt/results',
         arguments: items,
       );
-      if (mounted) Navigator.pop(context);
+      // Results may have cleared this route during a successful submission.
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        Navigator.pop(context);
+      }
     } on DioException catch (e) {
       if (!mounted) return;
       await _showErrorDialog(_extractDioErrorMessage(e));

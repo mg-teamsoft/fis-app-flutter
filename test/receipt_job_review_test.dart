@@ -67,6 +67,18 @@ void main() {
       };
       final interceptor = InterceptorsWrapper(
         onRequest: (options, handler) {
+          if (options.path == '/api/receipts/vat-rates') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'vatRates': [1, 10, 20],
+                },
+              ),
+            );
+            return;
+          }
           expect(options.path, '/api/job/test-job');
           queries++;
           handler.resolve(

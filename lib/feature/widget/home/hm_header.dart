@@ -30,10 +30,9 @@ final class _HomeHeader extends StatelessWidget {
 
     return Column(
       children: [
-        const SizedBox(height: 18),
         ThemeTypography.h4(
           context,
-          'Aylık Birikim',
+          'Aylık Harcama',
           weight: FontWeight.w900,
           color: context.colorScheme.onSurface,
         ),
