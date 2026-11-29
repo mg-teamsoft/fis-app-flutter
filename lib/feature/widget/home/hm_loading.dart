@@ -40,22 +40,36 @@ final class _LoadingHome extends StatelessWidget {
           return _HomeError(onRetry: reload);
         }
 
-        return RefreshIndicator(
-          onRefresh: reload,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            children: [
-              _HomeView(
-                size: size,
-                model: snapshot.data!,
-                dateString: dateString,
-                onPreviousMonth: onPreviousMonth,
-                onNextMonth: onNextMonth,
-                onOpenExpenses: onOpenExpenses,
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            // These constraints already exclude the app bar and surrounding SafeArea.
+            final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+            final minimumDiameter = (144 * textScale).clamp(144.0, 256.0);
+            // Reserve space for the summary, actions, heading and first receipt.
+            const reservedContentHeight = 430.0;
+            final ringDiameter = (constraints.maxHeight - reservedContentHeight)
+                .clamp(minimumDiameter, ThemeSize.avatarXXL);
+            final compactness = (ThemeSize.avatarXXL - ringDiameter) / 112;
+            return RefreshIndicator(
+              onRefresh: reload,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                children: [
+                  _HomeView(
+                    size: size,
+                    ringDiameter: ringDiameter,
+                    compactness: compactness,
+                    model: snapshot.data!,
+                    dateString: dateString,
+                    onPreviousMonth: onPreviousMonth,
+                    onNextMonth: onNextMonth,
+                    onOpenExpenses: onOpenExpenses,
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );

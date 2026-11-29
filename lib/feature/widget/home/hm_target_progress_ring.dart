@@ -3,11 +3,15 @@ part of '../../page/home_page.dart';
 class _TargetProgressRing extends StatefulWidget {
   const _TargetProgressRing({
     required this.progress,
+    required this.diameter,
+    required this.compactness,
     required this.percentageText,
     required this.hasLimit,
     required this.limitText,
   });
 
+  final double diameter;
+  final double compactness;
   final double progress; // 0.0 -> 1.2 (slight overflow allowed)
   final String percentageText;
   final bool hasLimit;
@@ -38,8 +42,8 @@ class _TargetProgressRingState extends State<_TargetProgressRing> {
     return Column(
       children: [
         SizedBox(
-          height: ThemeSize.avatarXXL,
-          width: ThemeSize.avatarXXL,
+          height: widget.diameter,
+          width: widget.diameter,
           child: CustomPaint(
             painter: _RingPainter(
               outlineColor: context.colorScheme.outline.withValues(alpha: 0.2),
@@ -56,7 +60,9 @@ class _TargetProgressRingState extends State<_TargetProgressRing> {
                     weight: FontWeight.w800,
                     color: context.colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: ThemeSize.spacingXs),
+                  SizedBox(
+                    height: ThemeSize.spacingXs - 4 * widget.compactness,
+                  ),
                   ThemeTypography.bodyLarge(
                     context,
                     widget.hasLimit ? 'Hedef Oranı' : 'Limit yok',
@@ -68,14 +74,14 @@ class _TargetProgressRingState extends State<_TargetProgressRing> {
             ),
           ),
         ),
-        const SizedBox(height: ThemeSize.spacingS),
+        SizedBox(height: ThemeSize.spacingS - 4 * widget.compactness),
         ThemeTypography.bodyLarge(
           context,
           'Hedef Limiti',
           weight: FontWeight.w600,
           color: context.colorScheme.onSurfaceVariant,
         ),
-        const SizedBox(height: ThemeSize.spacingXs),
+        SizedBox(height: ThemeSize.spacingXs - 4 * widget.compactness),
         ThemeTypography.h4(
           context,
           widget.limitText,

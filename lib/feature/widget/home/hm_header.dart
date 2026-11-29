@@ -3,12 +3,16 @@ part of '../../page/home_page.dart';
 final class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
     required this.dateString,
+    required this.ringDiameter,
+    required this.compactness,
     required this.model,
     required this.onPreviousMonth,
     required this.onNextMonth,
     required this.onOpenExpenses,
   });
 
+  final double ringDiameter;
+  final double compactness;
   final ModelHome model;
   final String dateString;
   final VoidCallback? onPreviousMonth;
@@ -74,7 +78,7 @@ final class _HomeHeader extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: ThemeSize.spacingXs),
+        SizedBox(height: ThemeSize.spacingXs - 4 * compactness),
         ThemeTypography.h2(
           context,
           totalSpentText,
@@ -82,7 +86,7 @@ final class _HomeHeader extends StatelessWidget {
           textAlign: TextAlign.center,
           color: context.colorScheme.onSurface,
         ),
-        const SizedBox(height: ThemeSize.spacingM),
+        SizedBox(height: ThemeSize.spacingM - 8 * compactness),
         Semantics(
           button: true,
           label: 'Günlük harcama detaylarını aç',
@@ -91,9 +95,11 @@ final class _HomeHeader extends StatelessWidget {
             onTap: onOpenExpenses,
             borderRadius: BorderRadius.circular(24),
             child: Padding(
-              padding: const EdgeInsets.all(8),
+              padding: EdgeInsets.all(8 - 4 * compactness),
               child: _TargetProgressRing(
                 progress: usageFraction,
+                diameter: ringDiameter,
+                compactness: compactness,
                 percentageText: percentageText,
                 hasLimit: hasMonthlyLimit,
                 limitText: hasMonthlyLimit

@@ -3,6 +3,8 @@ part of '../page/home_page.dart';
 final class _HomeView extends StatelessWidget {
   const _HomeView({
     required this.model,
+    required this.ringDiameter,
+    required this.compactness,
     required this.size,
     required this.dateString,
     required this.onPreviousMonth,
@@ -10,6 +12,8 @@ final class _HomeView extends StatelessWidget {
     required this.onOpenExpenses,
   });
 
+  final double ringDiameter;
+  final double compactness;
   final ModelHome model;
   final Size size;
   final String dateString;
@@ -23,16 +27,18 @@ final class _HomeView extends StatelessWidget {
       children: [
         _HomeHeader(
           model: model,
+          ringDiameter: ringDiameter,
+          compactness: compactness,
           dateString: dateString,
           onPreviousMonth: onPreviousMonth,
           onNextMonth: onNextMonth,
           onOpenExpenses: onOpenExpenses,
         ),
-        const SizedBox(height: ThemeSize.spacingS),
+        SizedBox(height: ThemeSize.spacingS - 4 * compactness),
         _HomeActions(
           size: size,
         ),
-        const SizedBox(height: ThemeSize.spacingL),
+        SizedBox(height: ThemeSize.spacingL - 8 * compactness),
         _HomeRecentReceipts(model: model),
       ],
     );
