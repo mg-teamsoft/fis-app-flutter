@@ -5,20 +5,21 @@ class WidgetBottomBar extends StatelessWidget {
   const WidgetBottomBar({
     required this.currentIndex,
     required this.onTap,
+    required this.onCameraPressed,
     super.key,
   });
 
   static const double _navIconSize = 24;
   static const double _navItemSpacing = 2;
 
+  final Future<void> Function() onCameraPressed;
   final int currentIndex;
   final void Function(int) onTap;
   @override
   Widget build(BuildContext context) {
     return BottomAppBar(
       height: ThemeSize.bottomBarHeight,
-      shape: const CircularNotchedRectangle(),
-      notchMargin: ThemeSize.spacingS,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: context.colorScheme.surface,
       elevation: ThemeSize.spacingS,
       shadowColor: context.colorScheme.onSurface,
@@ -38,7 +39,13 @@ class WidgetBottomBar extends StatelessWidget {
             index: 1,
             label: 'Fişler',
           ),
-          const SizedBox(width: ThemeSize.iconXL),
+          _buildNavItem(
+            context,
+            icon: Icons.camera_alt_rounded,
+            index: -1,
+            label: 'Fotoğraf',
+            onPressed: onCameraPressed,
+          ),
           _buildNavItem(
             context,
             icon: Icons.group_rounded,
@@ -61,36 +68,52 @@ class WidgetBottomBar extends StatelessWidget {
     required IconData icon,
     required int index,
     required String label,
+    VoidCallback? onPressed,
   }) {
-    final isSelected = currentIndex == index;
+    final isCamera = icon == Icons.camera_alt_rounded;
+    final isSelected = index >= 0 && currentIndex == index;
     final color = isSelected
         ? context.colorScheme.primary
         : context.colorScheme.onSurface.withValues(alpha: 0.9);
-    return InkWell(
-      onTap: () {
-        if (!isSelected) {
-          onTap(index);
-        }
-      },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: _navIconSize,
-            color: color,
-            semanticLabel: label,
-          ),
-          const SizedBox(height: _navItemSpacing),
-          ThemeTypography.bodySmall(
-            context,
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            color: context.colorScheme.onSurface,
-          ),
-        ],
+    return Expanded(
+      child: InkWell(
+        onTap: onPressed ??
+            () {
+              if (!isSelected) {
+                onTap(index);
+              }
+            },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: isCamera
+                  ? const BoxDecoration(
+                      color: Colors.blue,
+                      shape: BoxShape.circle,
+                    )
+                  : null,
+              child: Icon(
+                icon,
+                size: _navIconSize,
+                color: isCamera ? Colors.white : color,
+                semanticLabel: label,
+              ),
+            ),
+            const SizedBox(height: _navItemSpacing),
+            ThemeTypography.bodySmall(
+              context,
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              color: context.colorScheme.onSurface,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -26,17 +26,11 @@ class WidgetScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      floatingActionButton: FloatingActionButton(
-        shape: const CircleBorder(),
-        onPressed: onCameraPressed,
-        child: Icon(
-          Icons.camera_alt_rounded,
-          color: context.colorScheme.onPrimaryContainer,
-        ),
+      bottomNavigationBar: WidgetBottomBar(
+        currentIndex: currentIndex,
+        onTap: onTabSelected,
+        onCameraPressed: onCameraPressed,
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar:
-          WidgetBottomBar(currentIndex: currentIndex, onTap: onTabSelected),
       appBar: WidgetAppbar(
         showBackButton: showBackButton,
         onSelected: onSelected,
