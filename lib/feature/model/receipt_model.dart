@@ -1,3 +1,5 @@
+import 'package:fis_app_flutter/model/receipt_status.dart';
+
 final class ModelReceipt {
   ModelReceipt({
     required this.id,
@@ -5,6 +7,7 @@ final class ModelReceipt {
     required this.receiptNumber,
     required this.totalAmount,
     required this.transactionDate,
+    this.receiptStatus = const ReceiptStatus(),
     this.customerUserId,
     this.status,
     this.vatAmount,
@@ -28,6 +31,7 @@ final class ModelReceipt {
 
     final dynamic idValue = json['_id'] ?? json['id'];
     return ModelReceipt(
+      receiptStatus: ReceiptStatus.fromJson(json),
       id: idValue?.toString() ?? '',
       businessName: json['businessName']?.toString() ?? '',
       receiptNumber: json['receiptNumber']?.toString() ?? '',
@@ -51,6 +55,20 @@ final class ModelReceipt {
     );
   }
 
+  ModelReceipt withReceiptStatus(ReceiptStatus value) => ModelReceipt(
+        id: id,
+        businessName: businessName,
+        receiptNumber: receiptNumber,
+        totalAmount: totalAmount,
+        transactionDate: transactionDate,
+        customerUserId: customerUserId,
+        status: status,
+        vatAmount: vatAmount,
+        vatRate: vatRate,
+        vatBreakdown: vatBreakdown,
+        receiptStatus: value,
+      );
+
   static String? _pickFirstNonEmpty(List<String?> values) {
     for (final value in values) {
       final normalized = value?.trim();
@@ -62,6 +80,7 @@ final class ModelReceipt {
   }
 
   final String id;
+  final ReceiptStatus receiptStatus;
   final String businessName;
   final String receiptNumber;
   final double totalAmount;

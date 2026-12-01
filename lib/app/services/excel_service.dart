@@ -1,14 +1,25 @@
 import 'package:dio/dio.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
+import 'package:fis_app_flutter/app/services/receipt_api_service.dart';
+import 'package:fis_app_flutter/model/receipt_export.dart';
+import 'package:fis_app_flutter/model/receipt_status.dart';
 import 'package:fis_app_flutter/model/vat_detail.dart';
 
 class ExcelService {
   final _api = ApiClient();
   String? _lastWriteMessage;
+  bool _writing = false;
+  final Set<String> _blockedKeys = {};
 
   String? get lastWriteMessage => _lastWriteMessage;
 
   Future<bool> pushReceipt(String key, Map<String, dynamic> receiptJson) async {
+    if (_writing || _blockedKeys.contains(key)) {
+      _lastWriteMessage =
+          'Fişin güncel aktarım durumunu Fişler sayfasından kontrol edin.';
+      return false;
+    }
+    _writing = true;
     try {
       _lastWriteMessage = null;
       final normalizedReceipt = _normalizeReceiptForWrite(receiptJson);
@@ -24,25 +35,32 @@ class ExcelService {
       final res = await _api.dio
           .post<Map<String, dynamic>>('/api/excel/write', data: payload);
       final data = res.data ?? const <String, dynamic>{};
-      final message = data['message']?.toString().trim();
-      _lastWriteMessage =
-          message != null && message.isNotEmpty ? message : null;
-      final ok = data['status'] == 'success';
-      return ok;
+      _lastWriteMessage = data['status'] == 'success'
+          ? null
+          : receiptErrorMessage(data['code']?.toString() ?? 'RULE_VIOLATION');
+      return data['status'] == 'success';
     } on DioException catch (e) {
-      final responseData = e.response?.data;
-      if (responseData is Map<String, dynamic>) {
-        final message = responseData['message']?.toString().trim();
-        if (message != null && message.isNotEmpty) {
-          _lastWriteMessage = message;
-          return false;
-        }
-      }
-      _lastWriteMessage = 'Failed to push receipt to Excel: ${e.message}';
+      final data = e.response?.data;
+      final report = data is Map ? ReceiptExportReport(data) : null;
+      _lastWriteMessage = report?.busy ?? false
+          ? receiptErrorMessage('WORKBOOK_BUSY')
+          : report != null && report.results.isNotEmpty
+              ? report.results.first.userMessage
+              : receiptErrorMessage('EXPORT_OUTCOME_UNKNOWN');
+      // The write may have persisted. Refresh, and leave retry to saved receipts.
+      try {
+        await ReceiptApiService().listReceipts();
+      } on Exception {/* Remain uncertain. */}
+      _lastWriteMessage =
+          '$_lastWriteMessage Fişler sayfasındaki güncel kaydı kontrol edin.';
+      _blockedKeys.add(key);
       return false;
-    } on Exception catch (e) {
-      _lastWriteMessage = 'Unexpected error: $e';
+    } on Exception {
+      _lastWriteMessage = receiptErrorMessage('EXPORT_OUTCOME_UNKNOWN');
+      _blockedKeys.add(key);
       return false;
+    } finally {
+      _writing = false;
     }
   }
 

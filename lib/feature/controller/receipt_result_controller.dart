@@ -117,10 +117,30 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
           ? Map<String, dynamic>.from(resp['job'] as Map)
           : Map<String, dynamic>.from(resp as Map);
 
-      s.status = (jobObj['status'] as String?) ?? s.status;
+      s
+        ..status = (jobObj['status'] as String?) ?? s.status
+        ..jobState = ReceiptStatus.fromJson(jobObj);
+      switch (s.jobState.processingStatus) {
+        case 'COMPLETED':
+        case 'REVIEW_REQUIRED':
+          s.status = StatusType.done.name;
+        case 'FAILED':
+          s.status = StatusType.failed.name;
+        case 'PENDING':
+        case 'PROCESSING':
+          s.status = StatusType.processing.name;
+      }
       final needsReview = jobObj['needsReview'];
-      s.needsReview = needsReview is bool ? needsReview : null;
-      final message = jobObj['message']?.toString();
+      s.needsReview = s.jobState.processingStatus == 'REVIEW_REQUIRED'
+          ? true
+          : s.jobState.processingStatus == 'COMPLETED'
+              ? (needsReview == true)
+              : null;
+      final message = s.jobState.processingError?.userMessage ??
+          (s.status == StatusType.error.name ||
+                  s.status == StatusType.failed.name
+              ? receiptErrorMessage('PROCESSING_FAILED')
+              : null);
 
       final raw = jobObj['receipt'];
       Map<String, dynamic>? asMap;
@@ -181,8 +201,8 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
           ..active = true
           ..lastError = message;
       }
-    } on Exception catch (e) {
-      s.lastError = e.toString();
+    } on Exception {
+      s.lastError = 'İşlem durumu alınamadı. Bağlantınızı kontrol edin.';
     }
 
     if (mounted) setState(() {});

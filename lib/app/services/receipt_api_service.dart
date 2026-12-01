@@ -4,11 +4,56 @@ import 'package:dio/dio.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
 import 'package:fis_app_flutter/feature/model/receipt_detail_model.dart';
 import 'package:fis_app_flutter/feature/model/receipt_model.dart';
+import 'package:fis_app_flutter/model/receipt_export.dart';
 
 class ReceiptApiService {
   ReceiptApiService({Dio? dio}) : _dio = dio ?? ApiClient().dio;
 
   final Dio _dio;
+
+  bool _exporting = false;
+
+  Future<ReceiptExportReport> exportReceipts(
+    Iterable<String> receiptIds,
+  ) async {
+    final ids = receiptIds.toSet().toList();
+    if (_exporting) throw StateError('Aktarım devam ediyor.');
+    if (ids.isEmpty || ids.length > 100 || ids.any((id) => id.isEmpty)) {
+      throw ArgumentError('1–100 benzersiz fiş seçin.');
+    }
+    _exporting = true;
+    try {
+      final response = await _dio.post<dynamic>(
+        '/api/receipts/export',
+        data: {'receiptIds': ids},
+      );
+      final dynamic body = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+      if (body is! Map || body['results'] is! List) {
+        throw const FormatException('Aktarım sonucu doğrulanamadı.');
+      }
+      return ReceiptExportReport(body);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 409 && e.response?.data is Map) {
+        return ReceiptExportReport(e.response!.data as Map);
+      }
+      rethrow;
+    } finally {
+      _exporting = false;
+    }
+  }
+
+  Future<ModelReceiptDetail> updateReceipt(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _dio.patch<Map<String, dynamic>>(
+      '/api/receipts/$id',
+      data: payload,
+    );
+    return ModelReceiptDetail.fromJson(response.data!);
+  }
 
   Future<List<double>> getVatRates() async {
     final response = await _dio.get<dynamic>('/api/receipts/vat-rates');
@@ -42,6 +87,7 @@ class ReceiptApiService {
   Future<List<ModelReceipt>> listReceipts({
     String? customerId,
     DateTime? month,
+    bool refreshMissingEligibility = false,
   }) async {
     final normalizedCustomerId = customerId?.trim();
     final response =
@@ -57,7 +103,26 @@ class ReceiptApiService {
                 data: {'customerUserId': normalizedCustomerId},
               );
 
-    return _mapReceiptListResponse(response);
+    final receipts = _mapReceiptListResponse(response);
+    // Legacy list responses cannot authorize export. Ask the detail API once.
+    if (!refreshMissingEligibility ||
+        (normalizedCustomerId != null && normalizedCustomerId.isNotEmpty)) {
+      return receipts;
+    }
+    final hydrated = <ModelReceipt>[];
+    for (final receipt in receipts) {
+      if (!receipt.receiptStatus.hasEligibility && receipt.id.isNotEmpty) {
+        try {
+          final detail = await getReceiptDetail(receipt.id);
+          hydrated.add(receipt.withReceiptStatus(detail.receiptStatus));
+        } on Exception {
+          hydrated.add(receipt);
+        }
+      } else {
+        hydrated.add(receipt);
+      }
+    }
+    return hydrated;
   }
 
   List<ModelReceipt> _mapReceiptListResponse(Response<dynamic> response) {

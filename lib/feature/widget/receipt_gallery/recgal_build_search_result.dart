@@ -39,96 +39,11 @@ final class _ReceiptGalleryBuildSearchResult extends StatelessWidget {
             date != null ? dateFormatter.format(date) : 'Tarih bilgisi yok';
         final amountText = currencyFormatter.format(receipt.totalAmount);
 
-        return Container(
-          margin: const ThemePadding.marginBottom16(),
-          decoration: BoxDecoration(
-            borderRadius: ThemeRadius.circular16,
-            gradient: LinearGradient(
-              colors: [
-                context.colorScheme.surface,
-                context.colorScheme.surfaceContainerLow,
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: context.colorScheme.shadow.withValues(alpha: 0.08),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-              BoxShadow(
-                color: context.colorScheme.shadow.withValues(alpha: 0.04),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: ThemeRadius.circular16,
-            child: InkWell(
-              borderRadius: ThemeRadius.circular16,
-              onTap: () async {
-                FocusScope.of(context).unfocus();
-                await openDetails(receipt);
-              },
-              child: Padding(
-                padding: const ThemePadding.all16(),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const ThemePadding.all10(),
-                      decoration: BoxDecoration(
-                        color: context.colorScheme.primaryContainer
-                            .withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.receipt_rounded,
-                        color: context.colorScheme.onSurface,
-                        size: ThemeSize.iconLarge,
-                      ),
-                    ),
-                    const SizedBox(width: ThemeSize.spacingM),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ThemeTypography.bodySmall(
-                            context,
-                            receipt.businessName,
-                            weight: FontWeight.w700,
-                            color: context.colorScheme.onSurface,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: ThemeSize.spacingS),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: ThemeSize.spacingS),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        ThemeTypography.bodySmall(
-                          context,
-                          amountText,
-                          weight: FontWeight.w800,
-                          color: context.colorScheme.onSurface,
-                        ),
-                        ThemeTypography.bodySmall(
-                          context,
-                          dateText,
-                          color: context.colorScheme.onSurface,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        return _ReceiptListTile(
+          summary: receipt,
+          dateText: dateText,
+          amountText: amountText,
+          onOpenDetails: openDetails,
         );
       },
     );

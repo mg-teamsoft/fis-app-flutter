@@ -1,3 +1,4 @@
+import 'package:fis_app_flutter/model/receipt_status.dart';
 import 'package:fis_app_flutter/model/vat_detail.dart';
 
 enum ReceiptCategory {
@@ -25,6 +26,10 @@ class ReceiptDetail {
     required this.transactionType,
     required this.paymentType,
     required this.imageUrl,
+    this.receiptStatus = const ReceiptStatus(),
+    this.id = '',
+    this.businessTaxNo,
+    this.extractionWarnings = const [],
     this.vatBreakdown = const [],
   });
   factory ReceiptDetail.fromJson(Map<String, dynamic> json) {
@@ -49,6 +54,12 @@ class ReceiptDetail {
     }
 
     return ReceiptDetail(
+      receiptStatus: ReceiptStatus.fromJson(json),
+      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      businessTaxNo: json['businessTaxNo']?.toString(),
+      extractionWarnings: json['extractionWarnings'] is List
+          ? (json['extractionWarnings'] as List).whereType<String>().toList()
+          : const [],
       businessName:
           (json['businessName'] ?? json['companyName'] ?? '').toString(),
       receiptNumber: (json['receiptNumber'] ?? '').toString(),
@@ -62,6 +73,10 @@ class ReceiptDetail {
       imageUrl: (json['imageUrl'] ?? '').toString(),
     );
   }
+  final String id;
+  final String? businessTaxNo;
+  final List<String> extractionWarnings;
+  final ReceiptStatus receiptStatus;
   final String businessName;
   final String receiptNumber;
   final double totalAmount;

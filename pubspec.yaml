@@ -62,9 +62,6 @@ dependencies:
   # --- Date formatting ---
   intl: ^0.20.2
 
-  # --- OCR / Text recognition ---
-  google_mlkit_text_recognition: ^0.15.0 # (optional, for OCR)
-
   # --- UI helpers ---
   flutter_spinkit: ^5.2.0 # loading indicators
   cached_network_image: ^3.3.1

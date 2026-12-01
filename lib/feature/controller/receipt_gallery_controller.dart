@@ -1,6 +1,27 @@
 part of '../page/receipt_gallery_page.dart';
 
 mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
+  void _update(VoidCallback action) => setState(action);
+  ReceiptFilter _statusFilter = ReceiptFilter.all;
+  final Set<String> _selectedIds = {};
+  bool _selectionMode = false;
+  bool _exporting = false;
+  int _loadGeneration = 0;
+  bool get _readOnly =>
+      _appliedCustomerId != null || widget.initialCustomerId != null;
+  List<ModelReceipt> get _scope =>
+      (_showOverlay ? _filteredReceipts : _allReceipts)
+          .where((r) => _statusFilter.matches(r.receiptStatus))
+          .toList();
+  void _reconcileSelection() {
+    final allowed = _scope
+        .where((r) => r.receiptStatus.selectable)
+        .map((r) => r.id)
+        .toSet();
+    _selectedIds.retainAll(allowed);
+    if (_readOnly) _selectedIds.clear();
+  }
+
   late ReceiptApiService _receiptApiService;
   late CustomerService _customerService;
   late bool _isLoadingInitial;
@@ -87,23 +108,27 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
   }
 
   Future<void> _loadReceipts() async {
+    final generation = ++_loadGeneration;
     setState(() {
+      _selectedIds.clear();
       _isLoadingInitial = true;
       _error = null;
     });
     try {
       final receipts = await _receiptApiService.listReceipts(
         customerId: _appliedCustomerId,
+        refreshMissingEligibility: true,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _allReceipts = receipts;
         _isLoadingInitial = false;
       });
       _onSearchChanged(_searchQuery);
-    } on Exception catch (e) {
+    } on Exception {
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
-        _error = e.toString();
+        _error = 'Fiş listesi yenilenemedi. Tekrar deneyin.';
         _isLoadingInitial = false;
       });
     }
@@ -146,6 +171,8 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
     }
 
     setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
       _appliedCustomerId = _selectedCustomerId;
     });
     await _loadReceipts();
@@ -168,8 +195,20 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
   }
 
   void _onSearchChanged(String query) {
+    if (query.isEmpty && _selectedDateRange == null) {
+      _debounce?.cancel();
+      setState(() {
+        _searchQuery = query;
+        _selectedIds.clear();
+        _filteredReceipts = [];
+        _isSearching = false;
+        _showOverlay = false;
+      });
+      return;
+    }
     setState(() {
       _searchQuery = query;
+      _selectedIds.clear();
       _isSearching = true;
       _showOverlay = query.isNotEmpty || _selectedDateRange != null;
     });
@@ -207,7 +246,10 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
                   dateDay.compareTo(endDay) <= 0;
             }
           }
-          if (!passesDateRange) return false;
+          if (!passesDateRange ||
+              !_statusFilter.matches(receipt.receiptStatus)) {
+            return false;
+          }
 
           if (query.isEmpty) return true;
 
@@ -224,7 +266,10 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
             dateMatch = _fuzzyMatch(lowerQuery, dateStr);
           }
 
-          return nameMatch || amountMatch || dateMatch;
+          return nameMatch ||
+              amountMatch ||
+              dateMatch ||
+              _fuzzyMatch(lowerQuery, receipt.receiptNumber.toLowerCase());
         }).toList();
         _isSearching = false;
         _showOverlay = _searchQuery.isNotEmpty || _selectedDateRange != null;
@@ -238,9 +283,10 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
       MaterialPageRoute<void>(
         builder: (_) => PageReceiptDetail(
           receiptId: summary.id,
-          customerUserId: summary.customerUserId ?? _appliedCustomerId,
+          customerUserId: _appliedCustomerId,
         ),
       ),
     );
+    if (mounted) await _loadReceipts();
   }
 }

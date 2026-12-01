@@ -74,33 +74,20 @@ class __ReceiptDetailBuilderState extends State<_ReceiptDetailBuilder> {
               color: context.colorScheme.onSurface,
             ),
             const SizedBox(height: ThemeSize.spacingM),
+            ReceiptStatusBadges(state: detail.receiptStatus),
             if (widget.customerUserId == null)
               TextButton.icon(
                 icon: const Icon(Icons.edit_outlined),
-                label: const Text('KDV bilgilerini düzenle'),
+                label: const Text('Fiş bilgilerini düzenle'),
                 onPressed: () async {
-                  final rows =
-                      detail.vatBreakdown.map((row) => row.toJson()).toList();
-                  if (rows.isEmpty && detail.vatRate > 0) {
-                    rows.add({
-                      'vatRate': detail.vatRate,
-                      'vatAmount': detail.vatAmount,
-                    });
-                  }
-                  final saved = await showDialog<bool>(
+                  final saved = await showDialog<ModelReceiptDetail>(
                     context: context,
                     barrierDismissible: false,
-                    builder: (_) => VatEditDialog(
-                      id: widget.id,
-                      rows: rows,
-                      total: detail.vatAmount,
-                    ),
+                    builder: (_) =>
+                        ReceiptEditDialog(id: widget.id, detail: detail),
                   );
-                  if ((saved ?? false) && mounted) {
-                    setState(() {
-                      detailPart =
-                          ReceiptApiService().getReceiptDetail(widget.id);
-                    });
+                  if (saved != null && mounted) {
+                    setState(() => detailPart = Future.value(saved));
                   }
                 },
               ),

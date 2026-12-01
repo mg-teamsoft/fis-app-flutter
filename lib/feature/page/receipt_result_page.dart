@@ -9,6 +9,7 @@ import 'package:fis_app_flutter/app/services/excel_service.dart';
 import 'package:fis_app_flutter/app/services/job_service.dart';
 import 'package:fis_app_flutter/feature/page/receipt_table_page.dart';
 import 'package:fis_app_flutter/model/receipt_flow_models.dart';
+import 'package:fis_app_flutter/model/receipt_status.dart';
 import 'package:fis_app_flutter/model/status_type.dart';
 import 'package:fis_app_flutter/model/vat_detail.dart';
 import 'package:flutter/foundation.dart';

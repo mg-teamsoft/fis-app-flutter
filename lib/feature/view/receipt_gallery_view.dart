@@ -3,6 +3,7 @@ part of '../page/receipt_gallery_page.dart';
 class _ReceiptGalleryView extends StatelessWidget {
   const _ReceiptGalleryView({
     required this.loadReceipts,
+    required this.exportControls,
     required this.showOverlay,
     required this.openDetails,
     required this.fuzzyMatch,
@@ -28,6 +29,7 @@ class _ReceiptGalleryView extends StatelessWidget {
     this.selectedDateRange,
   });
 
+  final Widget exportControls;
   final ReceiptApiService receiptApiService;
   final bool isLoadingInitial;
   final String? error;
@@ -87,6 +89,7 @@ class _ReceiptGalleryView extends StatelessWidget {
           onCustomerChanged: onCustomerChanged,
           applyCustomerSelection: applyCustomerSelection,
         ),
+        exportControls,
         _ReceiptGallerySearchResult(
           isLoadingInitial: isLoadingInitial,
           error: error,

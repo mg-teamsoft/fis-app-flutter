@@ -41,6 +41,16 @@ void main() {
     ),
     (name: 'missing', fields: <String, dynamic>{}, wrapped: false),
     (
+      name: 'completed',
+      fields: <String, dynamic>{'processingStatus': 'COMPLETED'},
+      wrapped: false
+    ),
+    (
+      name: 'review required',
+      fields: <String, dynamic>{'processingStatus': 'REVIEW_REQUIRED'},
+      wrapped: true
+    ),
+    (
       name: 'invalid',
       fields: <String, dynamic>{'needsReview': 'false'},
       wrapped: false
@@ -104,12 +114,12 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      if (scenario.fields['needsReview'] == false) {
+      if (scenario.fields['processingStatus'] == 'COMPLETED') {
         expect(
           find.textContaining('Fiş bilgilerini kontrol edin'),
           findsNothing,
         );
-      } else if (scenario.fields['needsReview'] == true) {
+      } else if (scenario.fields['processingStatus'] == 'REVIEW_REQUIRED') {
         expect(find.text('Fiş bilgilerini kontrol edin'), findsOneWidget);
       } else {
         expect(
@@ -156,7 +166,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.textContaining('S3 indirme başarısız.'), findsWidgets);
+    expect(find.textContaining('Fiş işlenemedi.'), findsWidgets);
     expect(find.textContaining('Fiş bilgilerini kontrol edin'), findsNothing);
     await tester.pump(const Duration(seconds: 20));
     expect(queries, 1);

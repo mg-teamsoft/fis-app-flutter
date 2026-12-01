@@ -9,9 +9,16 @@ class _ItemState {
   String status = StatusType.processing.name;
   // null means unknown/unchecked, never a successful verification.
   bool? needsReview;
+  ReceiptStatus jobState = const ReceiptStatus();
 
   String? get reviewNotice {
     if (status != StatusType.done.name) return null;
+    if (jobState.processingStatus == 'REVIEW_REQUIRED') {
+      return 'Fiş bilgilerini kontrol edin';
+    }
+    if (jobState.processingStatus == 'COMPLETED' && needsReview != true) {
+      return null;
+    }
     return switch (needsReview) {
       true => 'Fiş bilgilerini kontrol edin',
       false => null,

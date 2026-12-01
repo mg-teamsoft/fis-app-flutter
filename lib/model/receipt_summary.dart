@@ -1,3 +1,5 @@
+import 'package:fis_app_flutter/model/receipt_status.dart';
+
 class ReceiptSummary {
   ReceiptSummary({
     required this.id,
@@ -5,6 +7,7 @@ class ReceiptSummary {
     required this.receiptNumber,
     required this.totalAmount,
     required this.transactionDate,
+    this.receiptStatus = const ReceiptStatus(),
     this.status,
   });
   factory ReceiptSummary.fromJson(Map<String, dynamic> json) {
@@ -23,6 +26,7 @@ class ReceiptSummary {
 
     final dynamic idValue = json['_id'] ?? json['id'];
     return ReceiptSummary(
+      receiptStatus: ReceiptStatus.fromJson(json),
       id: idValue?.toString() ?? '',
       businessName: json['businessName']?.toString() ?? '',
       receiptNumber: json['receiptNumber']?.toString() ?? '',
@@ -32,6 +36,7 @@ class ReceiptSummary {
     );
   }
   final String id;
+  final ReceiptStatus receiptStatus;
   final String businessName;
   final String receiptNumber;
   final double totalAmount;

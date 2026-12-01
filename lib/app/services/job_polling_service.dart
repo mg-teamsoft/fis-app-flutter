@@ -28,12 +28,17 @@ class JobPollingService {
               cancelToken: _cancelToken,
             );
         final data = res.data!;
-        final job = data['job'] as Map<String, dynamic>;
+        final job = data['job'] is Map<String, dynamic>
+            ? data['job'] as Map<String, dynamic>
+            : data;
         onUpdate(job);
 
         final status = (job['status'] as String?) ?? '';
         if (status == StatusType.done.name ||
-            status == StatusType.failed.name) {
+            status == StatusType.failed.name ||
+            status == 'error' ||
+            const ['COMPLETED', 'REVIEW_REQUIRED', 'FAILED']
+                .contains(job['processingStatus'])) {
           stop();
           return;
         }
