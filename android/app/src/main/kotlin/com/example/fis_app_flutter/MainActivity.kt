@@ -21,9 +21,10 @@ class MainActivity : FlutterActivity() {
                     result.error("invalid_image", "Image path is required", null)
                     return@setMethodCallHandler
                 }
+                val quickScan = call.argument<Boolean>("quickScan") ?: false
                 cropExecutor.execute {
                     try {
-                        val bytes = ReceiptDocumentCropper.crop(path)
+                        val bytes = ReceiptDocumentCropper.crop(path, quickScan)
                         runOnUiThread { result.success(bytes) }
                     } catch (error: Exception) {
                         runOnUiThread { result.error("crop_failed", error.message, null) }

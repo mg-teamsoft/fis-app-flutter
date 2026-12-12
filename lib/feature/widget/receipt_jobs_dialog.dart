@@ -1,8 +1,16 @@
-import 'package:fis_app_flutter/app/services/api_client.dart';
-import 'package:fis_app_flutter/model/receipt_status.dart';
-import 'package:flutter/material.dart';
+// File checks stay asynchronous so image inspection does not block rendering.
+// ignore_for_file: avoid_slow_async_io
 
-/// Jobs remain separate from saved receipts and never carry export selection.
+import 'dart:async';
+import 'dart:io';
+
+import 'package:fis_app_flutter/app/services/quick_scan_queue.dart';
+import 'package:fis_app_flutter/feature/page/quick_scan_page.dart';
+import 'package:fis_app_flutter/model/quick_scan.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+/// Delivery records, backend jobs and financial receipts stay distinct.
 class ReceiptJobsDialog extends StatefulWidget {
   const ReceiptJobsDialog({super.key});
   @override
@@ -10,80 +18,211 @@ class ReceiptJobsDialog extends StatefulWidget {
 }
 
 class _ReceiptJobsDialogState extends State<ReceiptJobsDialog> {
-  late Future<List<Map<String, dynamic>>> _future = _load();
-  Future<List<Map<String, dynamic>>> _load() async {
-    final response = await ApiClient().dio.get<dynamic>('/api/job');
-    final dynamic data = response.data;
-    final dynamic jobs = data is List
-        ? data
-        : data is Map
-            ? data['jobs']
-            : null;
-    if (jobs is! List) throw const FormatException('İş listesi okunamadı.');
-    return jobs.whereType<Map<String, dynamic>>().toList();
+  bool _loading = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
 
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const Text('OCR işlemleri'),
+  Future<void> _refresh() async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    final queue = context.read<QuickScanQueue>();
+    await queue.connect();
+    await queue.refreshJobs();
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _action(Future<void> Function() action) async {
+    try {
+      await action();
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('İşlem uygulanamadı. Güncel durumu yenileyin.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _inspect(LocalScan scan) async {
+    final exists = await File(scan.originalImagePath).exists();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Orijinal fiş görseli'),
         content: SizedBox(
           width: 480,
-          height: 360,
-          child: FutureBuilder<List<Map<String, dynamic>>>(
-            future: _future,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return const Text(
-                  'İşlem listesi yüklenemedi. Yenilemeyi deneyin.',
-                );
-              }
-              if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final jobs = snapshot.data!;
-              if (jobs.isEmpty) return const Text('OCR işlemi bulunamadı.');
-              return ListView(
-                children: [
-                  const Text(
-                    'Tarama işlemleri kaydedilmiş fişlerden ayrıdır. Excel aktarımı için Fişler listesini kullanın.',
-                  ),
-                  for (final job in jobs)
-                    Builder(
-                      builder: (context) {
-                        final state = ReceiptStatus.fromJson(job);
-                        final legacy = switch (job['status']) {
-                          'queued' => 'Bekliyor',
-                          'processing' => 'İşleniyor',
-                          'error' || 'failed' => 'İşleme hatası',
-                          _ => 'Kontrol gerekli',
-                        };
-                        return ListTile(
-                          leading: const Icon(Icons.document_scanner_outlined),
-                          title: Text(
-                            state.processingStatus == null
-                                ? legacy
-                                : state.processingLabel,
-                          ),
-                          subtitle: state.processingError == null
-                              ? null
-                              : Text(state.processingError!.userMessage),
-                        );
-                      },
-                    ),
-                ],
-              );
-            },
-          ),
+          height: 400,
+          child: exists
+              ? InteractiveViewer(
+                  maxScale: 8,
+                  child: Image.file(File(scan.originalImagePath)),
+                )
+              : const Text(
+                  'Lokal görsel bulunamadı. Fişi yeniden çekin.',
+                ),
         ),
         actions: [
           TextButton(
-            onPressed: () => setState(() => _future = _load()),
-            child: const Text('Yenile'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(ctx),
             child: const Text('Kapat'),
           ),
         ],
-      );
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final queue = context.watch<QuickScanQueue>();
+    // A job belongs to its one local record; once a real Receipt exists its
+    // financial status is shown in Fişler, rather than another placeholder row.
+    final linkedIds =
+        queue.records.map((s) => s.backendJobId).whereType<String>().toSet();
+    final linkedClients = queue.records.map((s) => s.clientScanId).toSet();
+    final visibleJobIds = <String>{};
+    final local = queue.records
+        .where(
+          (s) =>
+              s.receiptId == null &&
+              (s.backendJobId == null || visibleJobIds.add(s.backendJobId!)),
+        )
+        .toList()
+        .reversed;
+    final remote = queue.jobs.where(
+      (j) =>
+          j.receiptId == null &&
+          !linkedIds.contains(j.id) &&
+          !linkedClients.contains(j.clientScanId),
+    );
+    return AlertDialog(
+      title: const Text('İşlemler'),
+      content: SizedBox(
+        width: 520,
+        height: 420,
+        child: ListView(
+          children: [
+            const Text(
+              'Teslim bekleyen fotoğraflar ve henüz fişe dönüşmeyen işler. Kaydedilen fişler ana listededir.',
+            ),
+            if (_loading) const LinearProgressIndicator(),
+            if (queue.message != null) Text(queue.message!),
+            if (local.isEmpty && remote.isEmpty && !_loading)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Bekleyen işlem bulunamadı.'),
+              ),
+            for (final scan in local)
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: Icon(
+                        scan.delivered
+                            ? Icons.cloud_outlined
+                            : Icons.phone_android,
+                      ),
+                      title: Text(scan.label),
+                      subtitle: Text(
+                        [
+                          '${scan.createdAt.day}.${scan.createdAt.month} ${scan.createdAt.hour.toString().padLeft(2, '0')}:${scan.createdAt.minute.toString().padLeft(2, '0')}',
+                          if (scan.errorMessage != null) scan.errorMessage!,
+                          if (scan.job?.errorMessage != null)
+                            scan.job!.errorMessage!,
+                          if (scan.currentStage == 'SUBMITTING_JOB' &&
+                              !scan.delivered)
+                            'Teslim sonucu belirsizse aynı tarama kimliğiyle doğrulanır.',
+                        ].join('\n'),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        if (!scan.cleaned)
+                          TextButton(
+                            onPressed: () => _inspect(scan),
+                            child: const Text('Görseli incele'),
+                          ),
+                        if (!scan.delivered &&
+                            scan.status == LocalScanStatus.failed &&
+                            scan.canRetryDelivery)
+                          TextButton(
+                            onPressed: () =>
+                                _action(() => queue.retryLocal(scan)),
+                            child: const Text('Teslimi tekrar dene'),
+                          ),
+                        if (scan.status == LocalScanStatus.reviewRequired ||
+                            scan.errorCode == 'LOCAL_FILE_MISSING' ||
+                            (scan.job?.review ?? false))
+                          TextButton(
+                            onPressed: () async {
+                              final gallery =
+                                  await Navigator.of(context).push<bool>(
+                                MaterialPageRoute(
+                                  builder: (_) => const QuickScanPage(),
+                                ),
+                              );
+                              if (context.mounted && (gallery ?? false)) {
+                                Navigator.pop(context);
+                              }
+                            },
+                            child: const Text('Yeniden çek'),
+                          ),
+                        if (scan.needsAccountCorrection)
+                          TextButton(
+                            onPressed: () => _action(
+                              () => queue.retryLocal(
+                                scan,
+                                accountCorrected: true,
+                              ),
+                            ),
+                            child: const Text(
+                              'Hesap engelini giderdim, tekrar dene',
+                            ),
+                          ),
+                        if (scan.job?.canRetry ?? false)
+                          TextButton(
+                            onPressed: () =>
+                                _action(() => queue.retryBackend(scan.job!)),
+                            child: const Text('İşlemeyi tekrar dene'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            for (final job in remote)
+              ListTile(
+                leading: const Icon(Icons.cloud_outlined),
+                title: Text(job.label),
+                subtitle:
+                    job.errorMessage == null ? null : Text(job.errorMessage!),
+                trailing: job.canRetry
+                    ? IconButton(
+                        tooltip: 'Backend işlemini tekrar dene',
+                        onPressed: () => _action(() => queue.retryBackend(job)),
+                        icon: const Icon(Icons.refresh),
+                      )
+                    : null,
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _loading ? null : _refresh,
+          child: const Text('Yenile'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Kapat'),
+        ),
+      ],
+    );
+  }
 }

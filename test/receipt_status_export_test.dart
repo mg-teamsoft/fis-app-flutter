@@ -99,7 +99,7 @@ void main() {
       ),
       true,
     );
-    expect(ReceiptFilter.unknown.matches(const ReceiptStatus()), true);
+    expect(ReceiptFilter.errors.matches(const ReceiptStatus()), true);
     final legacyManual = ReceiptStatus.fromJson({
       ...receipt('old', eligible: false, export: 'UNKNOWN'),
       'cannotExportReason': 'EXPORT_UNKNOWN',
@@ -121,8 +121,7 @@ void main() {
     }
     final outcomeUnknown =
         ReceiptStatus.fromJson(receipt('a', export: 'OUTCOME_UNKNOWN'));
-    expect(ReceiptFilter.unknown.matches(outcomeUnknown), false);
-    expect(ReceiptFilter.outcomeUnknown.matches(outcomeUnknown), true);
+    expect(ReceiptFilter.errors.matches(outcomeUnknown), true);
     expect(outcomeUnknown.exportLabel, 'Son aktarım sonucu belirsiz');
     expect(
       outcomeUnknown.unavailableMessage,
@@ -338,7 +337,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Seç'));
+      await tester.tap(find.text('Seçim Yap'));
       await tester.pumpAndSettle();
       expect(
         tester
@@ -352,18 +351,33 @@ void main() {
           tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
       expect(checkboxes.where((c) => c.onChanged != null).length, 2);
       expect(checkboxes.where((c) => c.onChanged == null).length, 1);
+      await tester.ensureVisible(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox).first);
       await tester.pump();
-      expect(find.textContaining('1/100 seçili'), findsOneWidget);
+      expect(
+        find.textContaining('1/100 seçili', skipOffstage: false),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox).first);
       await tester.pump();
-      await tester.tap(find.text('Tüm aktarılabilirleri seç (en fazla 100)'));
+      await tester.ensureVisible(
+        find.text('Tüm aktarılabilirleri seç', skipOffstage: false),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tüm aktarılabilirleri seç'));
       await tester.pumpAndSettle();
       expect(find.textContaining('2/100 seçili'), findsOneWidget);
       await tester.tap(find.text('Seçimleri kaldır'));
       await tester.pump();
       expect(find.textContaining('0/100 seçili'), findsOneWidget);
-      await tester.tap(find.text('Tüm aktarılabilirleri seç (en fazla 100)'));
+      await tester.ensureVisible(
+        find.text('Tüm aktarılabilirleri seç', skipOffstage: false),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tüm aktarılabilirleri seç'));
       await tester.pump();
       await tester.tap(find.text("Excel'e aktar"));
       await tester.pumpAndSettle();

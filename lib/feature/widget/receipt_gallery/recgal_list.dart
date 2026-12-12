@@ -107,72 +107,98 @@ class _ReceiptsListState extends State<_ReceiptsList> {
               },
               tilePadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              childrenPadding: const EdgeInsets.symmetric(horizontal: 12),
+              childrenPadding: EdgeInsets.zero,
+              backgroundColor: colors.secondaryContainer,
+              collapsedBackgroundColor: colors.secondaryContainer,
               shape: const Border(),
               collapsedShape: const Border(),
-              textColor: colors.onSurface,
-              collapsedTextColor: colors.onSurface,
-              iconColor: colors.onSurfaceVariant,
-              collapsedIconColor: colors.onSurfaceVariant,
+              textColor: colors.onSecondaryContainer,
+              collapsedTextColor: colors.onSecondaryContainer,
+              iconColor: colors.onSecondaryContainer,
+              collapsedIconColor: colors.onSecondaryContainer,
               leading: Icon(
                 Icons.calendar_month_outlined,
-                color: colors.onSurfaceVariant,
+                color: colors.onSecondaryContainer,
               ),
-              title: Text(
-                group.label,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text('$totalItems fiş'),
-              children: [
-                Divider(
-                  height: 1,
-                  color: colors.onSurface.withValues(alpha: 0.08),
-                ),
-                const SizedBox(height: 12),
-                ...visibleItems.map((receipt) {
-                  final date = receipt.transactionDate;
-                  return _ReceiptListTile(
-                    summary: receipt,
-                    dateText: date == null
-                        ? 'Tarih bilgisi yok'
-                        : dateFormatter.format(date),
-                    amountText: currencyFormatter.format(receipt.totalAmount),
-                    onOpenDetails: widget.onOpenDetails,
-                  );
-                }),
-                if (totalPages > 1)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconButton(
-                          tooltip: 'Önceki sayfa',
-                          onPressed: currentPage > 0
-                              ? () => setState(() {
-                                    _pagePerMonth[group.label] =
-                                        currentPage - 1;
-                                  })
-                              : null,
-                          icon: const Icon(Icons.chevron_left_rounded),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Text('${currentPage + 1} / $totalPages'),
-                        ),
-                        IconButton(
-                          tooltip: 'Sonraki sayfa',
-                          onPressed: currentPage < totalPages - 1
-                              ? () => setState(() {
-                                    _pagePerMonth[group.label] =
-                                        currentPage + 1;
-                                  })
-                              : null,
-                          icon: const Icon(Icons.chevron_right_rounded),
-                        ),
-                      ],
+              title: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      group.label,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '$totalItems fiş',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: colors.onSecondaryContainer),
+                  ),
+                ],
+              ),
+              children: [
+                Container(
+                  width: double.infinity,
+                  color: colors.surface,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(
+                    children: [
+                      Divider(
+                        height: 1,
+                        color: colors.onSurface.withValues(alpha: 0.08),
+                      ),
+                      const SizedBox(height: 12),
+                      ...visibleItems.map((receipt) {
+                        final date = receipt.transactionDate;
+                        return _ReceiptListTile(
+                          summary: receipt,
+                          dateText: date == null
+                              ? 'Tarih bilgisi yok'
+                              : dateFormatter.format(date),
+                          amountText:
+                              currencyFormatter.format(receipt.totalAmount),
+                          onOpenDetails: widget.onOpenDetails,
+                        );
+                      }),
+                      if (totalPages > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              IconButton(
+                                tooltip: 'Önceki sayfa',
+                                onPressed: currentPage > 0
+                                    ? () => setState(() {
+                                          _pagePerMonth[group.label] =
+                                              currentPage - 1;
+                                        })
+                                    : null,
+                                icon: const Icon(Icons.chevron_left_rounded),
+                              ),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                child: Text('${currentPage + 1} / $totalPages'),
+                              ),
+                              IconButton(
+                                tooltip: 'Sonraki sayfa',
+                                onPressed: currentPage < totalPages - 1
+                                    ? () => setState(() {
+                                          _pagePerMonth[group.label] =
+                                              currentPage + 1;
+                                        })
+                                    : null,
+                                icon: const Icon(Icons.chevron_right_rounded),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

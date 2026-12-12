@@ -47,7 +47,7 @@ final class _ReceiptGallerySearchBar extends StatelessWidget {
             controller: searchController,
             onChanged: onSearchChanged,
             decoration: InputDecoration(
-              hintText: 'Fiş ara (İşletme, Tarih, Tutar)',
+              hintText: 'Firma, fiş no, tarih veya tutar ara',
               prefixIconConstraints: const BoxConstraints(minWidth: 32),
               prefixIcon: Padding(
                 padding: const EdgeInsets.only(
@@ -62,9 +62,10 @@ final class _ReceiptGallerySearchBar extends StatelessWidget {
               ),
               suffixIcon: searchQuery.isNotEmpty
                   ? IconButton(
+                      tooltip: 'Aramayı temizle',
                       icon: Icon(
                         Icons.clear,
-                        color: context.colorScheme.onPrimary,
+                        color: context.colorScheme.onSurfaceVariant,
                       ),
                       onPressed: () {
                         searchController.clear();

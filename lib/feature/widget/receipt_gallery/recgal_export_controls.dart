@@ -6,13 +6,10 @@ extension _GalleryExport on _ConnectionReceiptGallery {
     final selected = scope.where((r) => _selectedIds.contains(r.id)).toList();
     final total = selected.fold<double>(0, (sum, r) => sum + r.totalAmount);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Yüklenen filtre kapsamı: ${scope.length} fiş · '
-              '${scope.where((r) => r.receiptStatus.selectable).length} aktarılabilir · '
-              '${scope.where((r) => r.receiptStatus.exportStatus == 'EXPORTED').length} aktarılmış'),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -21,7 +18,9 @@ extension _GalleryExport on _ConnectionReceiptGallery {
                   Padding(
                     padding: const EdgeInsets.only(right: 4),
                     child: ChoiceChip(
-                      label: Text(filter.label),
+                      label: Text(
+                        '${filter.label} (${_allReceipts.where((receipt) => filter.matches(receipt.receiptStatus)).length})',
+                      ),
                       selected: _statusFilter == filter,
                       onSelected: _exporting
                           ? null
@@ -37,97 +36,131 @@ extension _GalleryExport on _ConnectionReceiptGallery {
               ],
             ),
           ),
-          Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              IconButton(
-                tooltip: 'Listeyi yenile',
-                onPressed: _exporting ? null : _loadReceipts,
-                icon: const Icon(Icons.refresh),
-              ),
-              if (!_readOnly)
-                TextButton(
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => const ReceiptJobsDialog(),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                if (!_readOnly)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () async {
+                      await showDialog<void>(
+                        context: context,
+                        builder: (_) => const ReceiptJobsDialog(),
+                      );
+                      if (mounted) await _loadReceipts();
+                    },
+                    icon: const Icon(
+                      Icons.format_list_bulleted,
+                      size: 20,
+                    ),
+                    label: const Text('Tarama durumları'),
                   ),
-                  child: const Text('OCR işlemleri'),
-                ),
-              if (!_readOnly)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    backgroundColor: _selectionMode
-                        ? Colors.red.shade700
-                        : Colors.blue.shade700,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey.shade300,
-                    disabledForegroundColor: Colors.grey.shade600,
+                if (!_readOnly)
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          backgroundColor: _selectionMode
+                              ? Colors.red.shade700
+                              : context.colorScheme.primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          disabledBackgroundColor: Colors.grey.shade300,
+                          disabledForegroundColor: Colors.grey.shade600,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                        ),
+                        onPressed:
+                            _exporting || _error != null || _isLoadingInitial
+                                ? null
+                                : () => _update(() {
+                                      _selectionMode = !_selectionMode;
+                                      _selectedIds.clear();
+                                    }),
+                        icon: Icon(
+                          _selectionMode
+                              ? Icons.close
+                              : Icons.check_box_outlined,
+                          size: 20,
+                        ),
+                        label: Text(
+                          _selectionMode ? 'Seçimden çık' : 'Seçim Yap',
+                        ),
+                      ),
+                    ],
                   ),
-                  onPressed: _exporting || _error != null || _isLoadingInitial
-                      ? null
-                      : () => _update(() {
-                            _selectionMode = !_selectionMode;
-                            _selectedIds.clear();
-                          }),
-                  child: Text(_selectionMode ? 'Seçimden çık' : 'Seç'),
-                ),
-              if (_selectionMode && !_readOnly) ...[
-                TextButton(
-                  onPressed: _exporting ||
-                          _error != null ||
-                          _isSearching ||
-                          _isLoadingInitial
-                      ? null
-                      : () {
-                          _update(() {
-                            _selectedIds.addAll(
-                              scope
-                                  .where((r) => r.receiptStatus.selectable)
-                                  .map((r) => r.id)
-                                  .where(
-                                    (id) =>
-                                        id.isNotEmpty &&
-                                        !_selectedIds.contains(id),
-                                  )
-                                  .toSet()
-                                  .take(100 - _selectedIds.length),
-                            );
-                            _reconcileSelection();
-                          });
-                        },
-                  child: const Text('Tüm aktarılabilirleri seç (en fazla 100)'),
-                ),
-                TextButton(
-                  onPressed:
-                      _exporting ? null : () => _update(_selectedIds.clear),
-                  child: const Text('Seçimleri kaldır'),
-                ),
-                Text(
-                  '${_selectedIds.length}/100 seçili · ${NumberFormat.currency(locale: 'tr_TR', symbol: '₺').format(total)}',
-                ),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.green.shade700,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: _exporting ||
-                          _selectedIds.isEmpty ||
-                          _error != null ||
-                          _isLoadingInitial ||
-                          _isSearching
-                      ? null
-                      : _exportSelected,
-                  icon: const Icon(Icons.table_view_outlined),
-                  label: Text(
-                    _exporting
-                        ? '${_selectedIds.length} fiş aktarılıyor…'
-                        : "Excel'e aktar",
-                  ),
-                ),
               ],
-            ],
+            ),
           ),
+          if (_selectionMode && !_readOnly) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: context.colorScheme.secondary,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ReceiptExportActions(
+                    exporting: _exporting,
+                    selectedCount: _selectedIds.length,
+                    summary:
+                        '${_selectedIds.length}/100 seçili · ${NumberFormat.currency(locale: 'tr_TR', symbol: '₺').format(total)}',
+                    onSelectAll: _exporting ||
+                            _error != null ||
+                            _isSearching ||
+                            _isLoadingInitial
+                        ? null
+                        : () {
+                            _update(() {
+                              _selectedIds.addAll(
+                                scope
+                                    .where(_canSelect)
+                                    .map((r) => r.id)
+                                    .where(
+                                      (id) =>
+                                          id.isNotEmpty &&
+                                          !_selectedIds.contains(id),
+                                    )
+                                    .toSet()
+                                    .take(100 - _selectedIds.length),
+                              );
+                              _reconcileSelection();
+                            });
+                          },
+                    onClear:
+                        _exporting ? null : () => _update(_selectedIds.clear),
+                    onExport: _exporting ||
+                            _selectedIds.isEmpty ||
+                            _error != null ||
+                            _isLoadingInitial ||
+                            _isSearching
+                        ? null
+                        : _exportSelected,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -186,6 +219,11 @@ extension _GalleryExport on _ConnectionReceiptGallery {
     ReceiptExportReport? report;
     var uncertain = false;
     try {
+      await _scanQueue?.refreshJobs();
+      if (!mounted) return;
+      final allowed = _scope.where(_canSelect).map((r) => r.id).toSet();
+      ids.retainWhere(allowed.contains);
+      if (ids.isEmpty) return;
       report = await _receiptApiService.exportReceipts(ids);
     } on Exception {
       uncertain = true;
@@ -284,56 +322,199 @@ extension _GalleryExport on _ConnectionReceiptGallery {
 }
 
 class _ReceiptSelectionRow extends StatelessWidget {
-  const _ReceiptSelectionRow({required this.receipt, required this.child});
+  const _ReceiptSelectionRow({required this.receipt, required this.builder});
   final ModelReceipt receipt;
-  final Widget child;
+  final Widget Function(Widget? checkbox) builder;
   @override
   Widget build(BuildContext context) {
     final page = context.findAncestorStateOfType<_PageReceiptGalleryState>();
     final state = receipt.receiptStatus;
     final enabled = page != null &&
         !page._readOnly &&
-        state.selectable &&
+        page._canSelect(receipt) &&
         receipt.id.isNotEmpty &&
         !page._exporting &&
         page._error == null &&
         !page._isLoadingInitial;
+    final selecting = page?._selectionMode ?? false;
+    final checkbox = selecting
+        ? Checkbox(
+            value: page!._selectedIds.contains(receipt.id),
+            onChanged: enabled
+                ? (checked) {
+                    if ((checked ?? false) && page._selectedIds.length >= 100) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('En fazla 100 fiş seçebilirsiniz.'),
+                        ),
+                      );
+                      return;
+                    }
+                    page._update(() {
+                      if (checked ?? false) {
+                        page._selectedIds.add(receipt.id);
+                      } else {
+                        page._selectedIds.remove(receipt.id);
+                      }
+                    });
+                  }
+                : null,
+          )
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (page?._selectionMode ?? false)
-          Row(
-            children: [
-              Checkbox(
-                value: page!._selectedIds.contains(receipt.id),
-                onChanged: enabled
-                    ? (checked) {
-                        if ((checked ?? false) &&
-                            page._selectedIds.length >= 100) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('En fazla 100 fiş seçebilirsiniz.'),
-                            ),
-                          );
-                          return;
-                        }
-                        page._update(() {
-                          if (checked ?? false) {
-                            page._selectedIds.add(receipt.id);
-                          } else {
-                            page._selectedIds.remove(receipt.id);
-                          }
-                        });
-                      }
-                    : null,
-              ),
-              if (!state.selectable)
-                Expanded(child: Text(state.unavailableMessage)),
-            ],
+        builder(checkbox),
+        if (selecting && !enabled)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              page?._scanQueue?.automaticReceiptIds.contains(receipt.id) ??
+                      false
+                  ? 'Otomatik Excel aktarımı devam ediyor.'
+                  : state.unavailableMessage,
+            ),
           ),
-        child,
         ReceiptStatusBadges(state: state),
         const SizedBox(height: 12),
+      ],
+    );
+  }
+}
+
+/// Selection actions adapt to width; export stays beside the selection summary.
+class _ReceiptExportActions extends StatelessWidget {
+  const _ReceiptExportActions({
+    required this.exporting,
+    required this.selectedCount,
+    required this.summary,
+    this.onSelectAll,
+    this.onClear,
+    this.onExport,
+  });
+  final bool exporting;
+  final int selectedCount;
+  final String summary;
+  final VoidCallback? onSelectAll;
+  final VoidCallback? onClear;
+  final VoidCallback? onExport;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = [
+      'Tüm aktarılabilirleri seç',
+      'Seçimleri kaldır',
+      if (exporting) '$selectedCount fiş aktarılıyor…' else "Excel'e aktar",
+    ];
+    final textStyle = Theme.of(context)
+        .textTheme
+        .labelLarge!
+        .copyWith(fontWeight: FontWeight.w600);
+    final style = OutlinedButton.styleFrom(
+      textStyle: textStyle,
+      minimumSize: const Size(0, 44),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      foregroundColor: Theme.of(context).colorScheme.primary,
+    );
+    final widths = labels.map((label) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: textStyle),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width.ceilToDouble() + 18 + 8 + 32 + 4;
+      painter.dispose();
+      return width;
+    }).toList();
+    final buttons = <Widget>[
+      OutlinedButton.icon(
+        style: style,
+        onPressed: onSelectAll,
+        icon: const Icon(Icons.done_all, size: 18),
+        label: Text(labels[0], textAlign: TextAlign.center),
+      ),
+      OutlinedButton.icon(
+        style: style.copyWith(
+          foregroundColor: WidgetStatePropertyAll(
+            Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+        onPressed: onClear,
+        icon: const Icon(Icons.close, size: 18),
+        label: Text(labels[1], textAlign: TextAlign.center),
+      ),
+      FilledButton.icon(
+        style: style.copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? Colors.grey.shade300
+                : Colors.green.shade700,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? Colors.grey.shade600
+                : Colors.white,
+          ),
+        ),
+        onPressed: onExport,
+        icon: const Icon(Icons.table_view_outlined, size: 18),
+        label: Text(labels[2], textAlign: TextAlign.center),
+      ),
+    ];
+    final selectionButtons = buttons.take(2).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >=
+                widths
+                    .take(2)
+                    .fold<double>(8, (total, width) => total + width)) {
+              return Row(
+                children: [
+                  for (var index = 0;
+                      index < selectionButtons.length;
+                      index++) ...[
+                    if (index > 0) const SizedBox(width: 8),
+                    Expanded(
+                      flex: widths[index].ceil(),
+                      child: selectionButtons[index],
+                    ),
+                  ],
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                selectionButtons[0],
+                const SizedBox(height: 8),
+                selectionButtons[1],
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                summary,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: buttons[2],
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

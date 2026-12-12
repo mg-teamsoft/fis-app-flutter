@@ -6,7 +6,6 @@ class _ReceiptGalleryView extends StatelessWidget {
     required this.exportControls,
     required this.showOverlay,
     required this.openDetails,
-    required this.fuzzyMatch,
     required this.pickDateRange,
     required this.clearDateRange,
     required this.customerItems,
@@ -25,7 +24,6 @@ class _ReceiptGalleryView extends StatelessWidget {
     required this.isSearching,
     required this.filteredReceipts,
     this.error,
-    this.debounce,
     this.selectedDateRange,
   });
 
@@ -42,7 +40,6 @@ class _ReceiptGalleryView extends StatelessWidget {
   final String searchQuery;
   final bool isSearching;
   final List<ModelReceipt> filteredReceipts;
-  final Timer? debounce;
   final DateTimeRange? selectedDateRange;
   final List<CustomerListItemDto> customerItems;
   final String? selectedCustomerId;
@@ -55,52 +52,57 @@ class _ReceiptGalleryView extends StatelessWidget {
   final Future<void> Function() applyCustomerSelection;
   final void Function(String)? onSearchChanged;
   final Future<void> Function(ModelReceipt) openDetails;
-  final bool Function(String, String) fuzzyMatch;
   final Future<void> Function() loadReceipts;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        // Header
-        const SizedBox(height: ThemeSize.spacingXs),
-        Align(
-          child: ThemeTypography.h4(
-            context,
-            'Fişler',
-            weight: FontWeight.w900,
-            color: context.colorScheme.onSurface,
+    return NestedScrollView(
+      headerSliverBuilder: (context, innerBoxIsScrolled) => [
+        SliverToBoxAdapter(
+          child: Column(
+            children: [
+              // Header
+              const SizedBox(height: ThemeSize.spacingXs),
+              Align(
+                child: ThemeTypography.h4(
+                  context,
+                  'Fişler',
+                  weight: FontWeight.w900,
+                  color: context.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: ThemeSize.spacingM),
+              _ReceiptGallerySearchBar(
+                searchController: searchController,
+                searchQuery: searchQuery,
+                isSearching: isSearching,
+                filteredReceipts: filteredReceipts,
+                selectedDateRange: selectedDateRange,
+                customerItems: customerItems,
+                selectedCustomerId: selectedCustomerId,
+                appliedCustomerId: appliedCustomerId,
+                isLoadingCustomers: isLoadingCustomers,
+                onSearchChanged: onSearchChanged,
+                pickDateRange: pickDateRange,
+                clearDateRange: clearDateRange,
+                onCustomerChanged: onCustomerChanged,
+                applyCustomerSelection: applyCustomerSelection,
+              ),
+              exportControls,
+            ],
           ),
         ),
-        const SizedBox(height: ThemeSize.spacingM),
-        _ReceiptGallerySearchBar(
-          searchController: searchController,
-          searchQuery: searchQuery,
-          isSearching: isSearching,
-          filteredReceipts: filteredReceipts,
-          selectedDateRange: selectedDateRange,
-          customerItems: customerItems,
-          selectedCustomerId: selectedCustomerId,
-          appliedCustomerId: appliedCustomerId,
-          isLoadingCustomers: isLoadingCustomers,
-          onSearchChanged: onSearchChanged,
-          pickDateRange: pickDateRange,
-          clearDateRange: clearDateRange,
-          onCustomerChanged: onCustomerChanged,
-          applyCustomerSelection: applyCustomerSelection,
-        ),
-        exportControls,
-        _ReceiptGallerySearchResult(
-          isLoadingInitial: isLoadingInitial,
-          error: error,
-          allReceipts: allReceipts,
-          loadReceipts: loadReceipts,
-          isSearching: isSearching,
-          openDetails: openDetails,
-          filteredReceipts: filteredReceipts,
-          showOverlay: showOverlay,
-        ),
       ],
+      body: _ReceiptGallerySearchResult(
+        isLoadingInitial: isLoadingInitial,
+        error: error,
+        allReceipts: allReceipts,
+        loadReceipts: loadReceipts,
+        isSearching: isSearching,
+        openDetails: openDetails,
+        filteredReceipts: filteredReceipts,
+        showOverlay: showOverlay,
+      ),
     );
   }
 }

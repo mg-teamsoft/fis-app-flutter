@@ -13,11 +13,53 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
       (_showOverlay ? _filteredReceipts : _allReceipts)
           .where((r) => _statusFilter.matches(r.receiptStatus))
           .toList();
+  bool _canSelect(ModelReceipt receipt) =>
+      receipt.receiptStatus.selectable &&
+      !(_scanQueue?.automaticReceiptIds.contains(receipt.id) ?? false);
+  QuickScanQueue? _scanQueue;
+  Timer? _scanRefresh;
+  String _scanSignature = '';
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final queue = context.read<QuickScanQueue?>();
+    if (queue != _scanQueue) {
+      _scanQueue?.removeListener(_scanChanged);
+      _scanQueue = queue;
+      queue?.addListener(_scanChanged);
+      if (queue != null && !_readOnly) unawaited(queue.refreshJobs());
+    }
+  }
+
+  void _scanChanged() {
+    if (!mounted || _readOnly) return;
+    _reconcileSelection();
+    final signature = _scanQueue!.records
+            .where((s) => s.receiptId != null)
+            .map(
+              (s) =>
+                  '${s.receiptId}:${s.job?.receiptStatus.processingStatus}:${s.job?.receiptStatus.exportStatus}',
+            )
+            .join('|') +
+        (_scanQueue!.jobs
+            .where((j) => j.receiptId != null)
+            .map(
+              (j) =>
+                  '${j.receiptId}:${j.receiptStatus.processingStatus}:${j.receiptStatus.exportStatus}',
+            )
+            .join('|'));
+    if (signature != _scanSignature) {
+      _scanSignature = signature;
+      _scanRefresh?.cancel();
+      _scanRefresh = Timer(const Duration(milliseconds: 500), () {
+        if (mounted) unawaited(_loadReceipts());
+      });
+    }
+    setState(() {});
+  }
+
   void _reconcileSelection() {
-    final allowed = _scope
-        .where((r) => r.receiptStatus.selectable)
-        .map((r) => r.id)
-        .toSet();
+    final allowed = _scope.where(_canSelect).map((r) => r.id).toSet();
     _selectedIds.retainAll(allowed);
     if (_readOnly) _selectedIds.clear();
   }
@@ -36,7 +78,6 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
   late String _searchQuery;
   late bool _isSearching;
   late List<ModelReceipt> _filteredReceipts;
-  late Timer? _debounce;
   late DateTimeRange? _selectedDateRange;
   late String? _selectedCustomerId;
   late String? _appliedCustomerId;
@@ -57,7 +98,6 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
     _searchQuery = '';
     _isSearching = false;
     _filteredReceipts = [];
-    _debounce = null;
     _selectedDateRange = null;
     _selectedCustomerId = widget.initialCustomerId;
     _appliedCustomerId = widget.initialCustomerId;
@@ -67,9 +107,10 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
 
   @override
   void dispose() {
+    _scanRefresh?.cancel();
+    _scanQueue?.removeListener(_scanChanged);
     _searchController.dispose();
     _scrollController.dispose();
-    _debounce?.cancel();
     super.dispose();
   }
 
@@ -178,102 +219,27 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
     await _loadReceipts();
   }
 
-  bool _fuzzyMatch(String pattern, String str) {
-    if (pattern.isEmpty) return true;
-    var patternIdx = 0;
-    var strIdx = 0;
-    final pLen = pattern.length;
-    final sLen = str.length;
-
-    while (patternIdx < pLen && strIdx < sLen) {
-      if (pattern[patternIdx] == str[strIdx]) {
-        patternIdx++;
-      }
-      strIdx++;
-    }
-    return patternIdx == pLen;
-  }
-
   void _onSearchChanged(String query) {
-    if (query.isEmpty && _selectedDateRange == null) {
-      _debounce?.cancel();
-      setState(() {
-        _searchQuery = query;
-        _selectedIds.clear();
-        _filteredReceipts = [];
-        _isSearching = false;
-        _showOverlay = false;
-      });
-      return;
-    }
+    if (!mounted) return;
     setState(() {
       _searchQuery = query;
       _selectedIds.clear();
-      _isSearching = true;
-      _showOverlay = query.isNotEmpty || _selectedDateRange != null;
-    });
-
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
-
-    // Simulate search delay to show loading indicator
-    _debounce = Timer(const Duration(milliseconds: 600), () {
-      if (query.isEmpty && _selectedDateRange == null) {
-        setState(() {
-          _filteredReceipts = [];
-          _isSearching = false;
-          _showOverlay = false;
-        });
-        return;
-      }
-
-      final lowerQuery = query.toLowerCase();
-      final searchDateFormatter = DateFormat('d MMMM yyyy', 'tr_TR');
-
-      setState(() {
-        _filteredReceipts = _allReceipts.where((receipt) {
-          var passesDateRange = true;
-          if (_selectedDateRange != null) {
-            final date = receipt.transactionDate;
-            if (date == null) {
-              passesDateRange = false;
-            } else {
-              final start = _selectedDateRange!.start;
-              final end = _selectedDateRange!.end;
-              final dateDay = DateTime(date.year, date.month, date.day);
-              final startDay = DateTime(start.year, start.month, start.day);
-              final endDay = DateTime(end.year, end.month, end.day);
-              passesDateRange = dateDay.compareTo(startDay) >= 0 &&
-                  dateDay.compareTo(endDay) <= 0;
-            }
-          }
-          if (!passesDateRange ||
-              !_statusFilter.matches(receipt.receiptStatus)) {
-            return false;
-          }
-
-          if (query.isEmpty) return true;
-
-          final nameMatch =
-              _fuzzyMatch(lowerQuery, receipt.businessName.toLowerCase());
-          final amountMatch =
-              _fuzzyMatch(lowerQuery, receipt.totalAmount.toString());
-
-          var dateMatch = false;
-          if (receipt.transactionDate != null) {
-            final dateStr = searchDateFormatter
-                .format(receipt.transactionDate!)
-                .toLowerCase();
-            dateMatch = _fuzzyMatch(lowerQuery, dateStr);
-          }
-
-          return nameMatch ||
-              amountMatch ||
-              dateMatch ||
-              _fuzzyMatch(lowerQuery, receipt.receiptNumber.toLowerCase());
-        }).toList();
-        _isSearching = false;
-        _showOverlay = _searchQuery.isNotEmpty || _selectedDateRange != null;
-      });
+      _isSearching = false;
+      _showOverlay = query.trim().isNotEmpty || _selectedDateRange != null;
+      _filteredReceipts = _showOverlay
+          ? _allReceipts
+              .where(
+                (receipt) =>
+                    _statusFilter.matches(receipt.receiptStatus) &&
+                    ReceiptSearch.matches(
+                      receipt,
+                      query,
+                      from: _selectedDateRange?.start,
+                      through: _selectedDateRange?.end,
+                    ),
+              )
+              .toList()
+          : [];
     });
   }
 

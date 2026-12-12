@@ -1,4 +1,5 @@
 import 'package:fis_app_flutter/app/import/provider.dart';
+import 'package:fis_app_flutter/app/services/quick_scan_queue.dart';
 
 class ProviderGeneral extends StatelessWidget {
   const ProviderGeneral({required this.child, super.key});
@@ -9,6 +10,9 @@ class ProviderGeneral extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<QuickScanQueue>(
+          create: (_) => QuickScanQueue()..observe(),
+        ),
         // ✅ 1) Single ApiClient instance for the whole app
         Provider<ApiClient>(
           create: (_) => ApiClient(),

@@ -17,7 +17,7 @@ final class _ReceiptListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ReceiptSelectionRow(
       receipt: summary,
-      child: Container(
+      builder: (checkbox) => Container(
         margin: const ThemePadding.marginBottom12(),
         decoration: BoxDecoration(
           borderRadius: ThemeRadius.circular16,
@@ -52,6 +52,10 @@ final class _ReceiptListTile extends StatelessWidget {
               padding: const ThemePadding.all16(),
               child: Row(
                 children: [
+                  if (checkbox != null) ...[
+                    checkbox,
+                    const SizedBox(width: 8),
+                  ],
                   Container(
                     padding: const ThemePadding.all10(),
                     decoration: BoxDecoration(

@@ -26,11 +26,10 @@ final class _HomeHeader extends StatelessWidget {
     final totalSpentText = currencyFormatter.format(model.totalSpent);
     final hasMonthlyLimit = model.monthlyLimitAmount > 0;
     final usageFraction = hasMonthlyLimit && model.monthlyLimitAmount > 0
-        ? (model.totalSpent / model.monthlyLimitAmount).clamp(0.0, 1.2)
+        ? math.max<double>(0, model.totalSpent / model.monthlyLimitAmount)
         : 0.0;
-    final percentageText = hasMonthlyLimit
-        ? '${(usageFraction * 100).clamp(0, 120).round()}%'
-        : '—';
+    final percentageText =
+        hasMonthlyLimit ? '${(usageFraction * 100).round()}%' : '—';
 
     return Column(
       children: [

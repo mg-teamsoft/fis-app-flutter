@@ -96,6 +96,10 @@ class ReceiptStatusError {
 
 String receiptErrorMessage(String? code) =>
     const {
+      'QUOTA_PENDING': 'Kota onayı bekleniyor. Hesap durumunu kontrol edin.',
+      'QUOTA_EXHAUSTED': 'Fiş kotanız doldu. Aboneliğinizi kontrol edin.',
+      'QUEUE_CAPACITY': 'İşlem kuyruğu dolu. Daha sonra tekrar deneyin.',
+      'JOB_NOT_RETRYABLE': 'Bu işlem güvenle tekrar denenemiyor.',
       'REQUIRED_FIELD': 'Zorunlu fiş bilgilerini tamamlayın.',
       'INVALID_DATE': 'Geçerli fiş tarihini girin.',
       'INVALID_SOURCE_DATE': 'Gerçek fiş tarihini düzeltin.',
@@ -126,9 +130,7 @@ enum ReceiptFilter {
   eligible('Aktarılabilir'),
   review('Kontrol gerekli'),
   errors('Hatalı'),
-  exported('Aktarılan'),
-  unknown('Eski aktarım geçmişi bilinmiyor'),
-  outcomeUnknown('Son aktarım sonucu belirsiz');
+  exported('Aktarılan');
 
   const ReceiptFilter(this.label);
   final String label;
@@ -136,10 +138,9 @@ enum ReceiptFilter {
         all => true,
         eligible => state.selectable,
         review => state.processingStatus == 'REVIEW_REQUIRED',
-        errors =>
-          state.processingStatus == 'FAILED' || state.exportStatus == 'FAILED',
+        errors => state.processingStatus == 'FAILED' ||
+            const ['FAILED', 'UNKNOWN', 'OUTCOME_UNKNOWN']
+                .contains(state.exportStatus),
         exported => state.exportStatus == 'EXPORTED',
-        unknown => state.exportStatus == 'UNKNOWN',
-        outcomeUnknown => state.exportStatus == 'OUTCOME_UNKNOWN',
       };
 }

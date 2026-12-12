@@ -15,6 +15,9 @@ mixin _MixinMainLayout on State<MainLayout> {
     _currentArguments = widget.initialArguments;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      final queue = context.read<QuickScanQueue>();
+      await queue.connect();
+      if (!mounted) return;
       await context.read<UserPlanProvider>().loadMyPlan();
     });
   }
@@ -135,14 +138,21 @@ mixin _MixinMainLayout on State<MainLayout> {
   }
 
   Future<void> _captureReceiptFromFooter() async {
-    final file = await ReceiptService.captureWithCamera(context);
-    if (!mounted || file == null) return;
-
-    _setCurrentRoute(
-      '/receipt/process',
-      arguments: [file],
-    );
+    if (_cameraOpen) return;
+    _cameraOpen = true;
+    try {
+      final gallery = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const QuickScanPage()),
+      );
+      if (mounted && (gallery ?? false)) {
+        _setCurrentRoute('/gallery', isBottomBarTab: true);
+      }
+    } finally {
+      _cameraOpen = false;
+    }
   }
+
+  bool _cameraOpen = false;
 
   int get _currentNavIndex {
     final index = _navRoutes.indexOf(_currentRoute);

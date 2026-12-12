@@ -56,6 +56,35 @@ internal object ReceiptOrientation {
         return rotate(source, bestRotation)
     }
 
+    /** Reject a proposed crop if local OCR finds any text outside its margin. */
+    fun cropContainsText(source: Bitmap, corners: Array<org.opencv.core.Point>): Boolean {
+        val scale = min(1.0, 1600.0 / max(source.width, source.height))
+        val preview = Bitmap.createScaledBitmap(source, max(1, (source.width * scale).roundToInt()),
+            max(1, (source.height * scale).roundToInt()), true)
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+            val text = Tasks.await(recognizer.process(InputImage.fromBitmap(preview, 0)))
+            val boxes = text.textBlocks.flatMap { it.lines }.filter { it.text.count { character -> character.isLetterOrDigit() } >= 3 }
+                .mapNotNull { it.boundingBox }
+            if (boxes.isEmpty()) return false
+            fun inside(x: Double, y: Double): Boolean {
+                var result = false
+                var j = corners.size - 1
+                for (i in corners.indices) {
+                    val a = corners[i]; val b = corners[j]
+                    if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) result = !result
+                    j = i
+                }
+                return result
+            }
+            return boxes.all { box ->
+                inside(box.left / scale, box.top / scale) && inside(box.right / scale, box.top / scale) &&
+                    inside(box.left / scale, box.bottom / scale) && inside(box.right / scale, box.bottom / scale)
+            }
+        } catch (_: Exception) { return false }
+        finally { recognizer.close(); if (preview !== source) preview.recycle() }
+    }
+
     private fun score(text: Text): Double = text.textBlocks.sumOf { block ->
         block.lines.sumOf { line ->
             val characters = line.text.count { it.isLetterOrDigit() }

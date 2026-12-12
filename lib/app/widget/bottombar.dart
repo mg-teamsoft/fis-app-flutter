@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:flutter/material.dart';
 
@@ -17,8 +19,24 @@ class WidgetBottomBar extends StatelessWidget {
   final void Function(int) onTap;
   @override
   Widget build(BuildContext context) {
+    final label = ThemeTypography.bodySmall(context, 'Fotoğraf');
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label.data,
+        style: DefaultTextStyle.of(context).style.merge(label.style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    // Keep icon and accessible text at their natural size, with room for padding.
+    final height = math.max(
+      ThemeSize.bottomBarHeight,
+      36 + _navItemSpacing + painter.height.ceilToDouble() + 16,
+    );
+    painter.dispose();
     return BottomAppBar(
-      height: ThemeSize.bottomBarHeight,
+      height: height,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: context.colorScheme.surface,
       elevation: ThemeSize.spacingS,

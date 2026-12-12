@@ -13,7 +13,7 @@ import kotlin.math.*
 
 /** Local, background-only document detection. Never returns the original photo. */
 internal object ReceiptDocumentCropper {
-    fun crop(path: String): ByteArray? {
+    fun crop(path: String, quickScan: Boolean = false): ByteArray? {
         check(OpenCVLoader.initLocal()) { "OpenCV could not be initialized" }
         val decoded = BitmapFactory.decodeFile(path) ?: error("Image could not be decoded")
         val exif = ExifInterface(path)
@@ -56,7 +56,7 @@ internal object ReceiptDocumentCropper {
                         convex = Imgproc.isContourConvex(polygon)
                     } finally { polygon.release() }
                     // Ignore tiny text boxes and contours that merely follow the photo border.
-                    if (!convex || area < frameArea * 0.08 || area > frameArea * 0.98 || area <= bestArea) continue
+                    if (!convex || area < frameArea * (if (quickScan) 0.30 else 0.08) || area > frameArea * 0.98 || area <= bestArea) continue
                     val ordered = order(points) ?: continue
                     val lengths = ordered.indices.map { distance(ordered[it], ordered[(it + 1) % 4]) }
                     if (lengths.minOrNull()!! < 20.0 || lengths.minOrNull()!! / lengths.maxOrNull()!! < 0.05) continue
@@ -65,10 +65,19 @@ internal object ReceiptDocumentCropper {
                 } finally { curve.release(); approximation.release() }
             }
             val corners = best?.map { Point(it.x / scale, it.y / scale) }?.toTypedArray() ?: return null
+            if (quickScan) {
+                val cx = corners.map { it.x }.average()
+                val cy = corners.map { it.y }.average()
+                corners.forEach {
+                    it.x = (cx + (it.x - cx) * 1.04).coerceIn(0.0, source.cols() - 1.0)
+                    it.y = (cy + (it.y - cy) * 1.04).coerceIn(0.0, source.rows() - 1.0)
+                }
+            }
+            if (quickScan && !ReceiptOrientation.cropContainsText(bitmap, corners)) return null
             val width = max(distance(corners[0], corners[1]), distance(corners[3], corners[2]))
             val height = max(distance(corners[0], corners[3]), distance(corners[1], corners[2]))
             // Warp directly to the final resolution to keep native memory bounded.
-            val outputScale = min(1.0, 2560.0 / max(width, height))
+            val outputScale = min(1.0, (if (quickScan) 4096.0 else 2560.0) / max(width, height))
             val w = max(1, (width * outputScale).roundToInt())
             val h = max(1, (height * outputScale).roundToInt())
             val from = MatOfPoint2f(*corners)

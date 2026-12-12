@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:fis_app_flutter/app/config/api_config.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 
 class S3InitResponse {
   S3InitResponse({
@@ -16,14 +15,17 @@ class S3InitResponse {
   final Map<String, String> headers;
 
   @override
-  String toString() =>
-      'S3InitResponse(key: $key, presignedUrl: $presignedUrl, headers: $headers)';
+  String toString() => 'S3InitResponse(redacted)';
 }
 
 class S3UploadService {
+  S3UploadService({Dio? dio, Dio? uploadDio})
+      : _dio = dio ?? ApiClient().dio,
+        _uploadDio = uploadDio;
   static const int maxImageBytes = 7 * 1024 * 1024;
 
-  final _api = ApiClient();
+  final Dio _dio;
+  final Dio? _uploadDio;
 
   Map<String, dynamic> _normalizeMap(dynamic raw) {
     if (raw is Map<String, dynamic>) return raw;
@@ -39,7 +41,7 @@ class S3UploadService {
     required String sha256,
     String? filename,
   }) async {
-    final res = await _api.dio.post<Map<String, dynamic>>(
+    final res = await _dio.post<Map<String, dynamic>>(
       '/api/file/init',
       data: {
         'contentType': contentType,
@@ -80,9 +82,13 @@ class S3UploadService {
     required String checksumCRC32,
     required String sha256,
     String? filename,
+    Options? options,
+    CancelToken? cancelToken,
   }) async {
-    final res = await _api.dio.post<Map<String, dynamic>>(
+    final res = await _dio.post<Map<String, dynamic>>(
       '/api/file/init',
+      options: options,
+      cancelToken: cancelToken,
       data: {
         'contentType': contentType,
         'filename': filename,
@@ -93,18 +99,48 @@ class S3UploadService {
     return _normalizeMap(res.data);
   }
 
+  /// AWS hoists some x-amz headers into the signed query. Sending those
+  /// again as unsigned headers can cause AccessDenied / HeadersNotSigned.
+  static Map<String, String> headersForPresignedPut(
+    String presignedUrl,
+    Map<String, String> headers,
+  ) {
+    final query = Uri.parse(presignedUrl).queryParameters.map(
+          (key, value) => MapEntry(key.toLowerCase(), value),
+        );
+    final signed =
+        (query['x-amz-signedheaders'] ?? '').toLowerCase().split(';').toSet();
+    final result = Map<String, String>.of(headers);
+    for (final header in headers.entries) {
+      final name = header.key.toLowerCase();
+      if (!name.startsWith('x-amz-') ||
+          signed.contains(name) ||
+          !query.containsKey(name)) {
+        continue;
+      }
+      if (query[name] != header.value) {
+        throw const FormatException('UPLOAD_HEADER_MISMATCH');
+      }
+      result.remove(header.key);
+    }
+    return result;
+  }
+
   /// PUT file to S3 using presigned URL (no auth header!)
   Future<void> putToS3({
     required String presignedUrl,
     required File file,
     required Map<String, String> headers,
+    CancelToken? cancelToken,
   }) async {
-    final dio = Dio(
-      BaseOptions(
-        connectTimeout: Duration(milliseconds: ApiConfig.connectTimeoutMs),
-        receiveTimeout: Duration(milliseconds: ApiConfig.receiveTimeoutMs),
-      ),
-    );
+    final dio = _uploadDio ??
+        Dio(
+          BaseOptions(
+            connectTimeout: Duration(milliseconds: ApiConfig.connectTimeoutMs),
+            receiveTimeout: Duration(milliseconds: ApiConfig.receiveTimeoutMs),
+            sendTimeout: Duration(milliseconds: ApiConfig.receiveTimeoutMs),
+          ),
+        );
 
     // Read whole file into memory -> set explicit Content-Length
     final bytes = await file.readAsBytes();
@@ -113,55 +149,21 @@ class S3UploadService {
     }
 
     // Build headers EXACTLY as presigned requires
-    final reqHeaders = <String, dynamic>{
-      ...headers, // eg. {"Content-Type": "image/jpeg"}
-    };
+    final reqHeaders = headersForPresignedPut(presignedUrl, headers);
 
-    try {
-      final resp = await dio.put<Map<String, dynamic>>(
-        presignedUrl,
-        data: bytes,
-        options: Options(
-          headers: reqHeaders,
-          // allow 2xx-4xx to bubble with body so we can log error payload
-          validateStatus: (code) => code != null && code < 600,
-        ),
+    final resp = await dio.put<dynamic>(
+      presignedUrl,
+      data: bytes,
+      cancelToken: cancelToken,
+      options: Options(headers: reqHeaders),
+    );
+    if (resp.statusCode != 200 && resp.statusCode != 204) {
+      throw DioException(
+        requestOptions: resp.requestOptions,
+        response: resp,
+        type: DioExceptionType.badResponse,
+        message: 'S3 upload failed',
       );
-
-      // Strong logging
-      // (remove in prod)
-
-      if (kDebugMode) {
-        print('S3 PUT status: ${resp.statusCode}');
-        print('S3 PUT headers: ${resp.headers}');
-      }
-
-      if (resp.statusCode != 200) {
-        // Some regions return 200 OK, some 204 No Content – both OK
-        if (resp.statusCode != 204) {
-          throw DioException(
-            requestOptions: resp.requestOptions,
-            response: resp,
-            message:
-                'S3 upload failed: HTTP ${resp.statusCode} ${resp.statusMessage}',
-            type: DioExceptionType.badResponse,
-          );
-        }
-      }
-    } on DioException catch (e) {
-      if (kDebugMode) {
-        print('DIO S3 ERROR: ${e.message}');
-
-        print('URL: $presignedUrl');
-
-        print('REQ Headers: $reqHeaders');
-
-        print('RESP Status: ${e.response?.statusCode}');
-
-        print('RESP Data: ${e.response?.data}');
-      }
-
-      rethrow;
     }
   }
 
@@ -171,7 +173,7 @@ class S3UploadService {
     String? mime,
     String? sha256,
   }) async {
-    await _api.dio.post<Map<String, dynamic>>(
+    await _dio.post<Map<String, dynamic>>(
       '/api/file/confirm',
       data: {
         'key': key,

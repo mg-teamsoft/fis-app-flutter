@@ -137,6 +137,8 @@ class AuthService {
   /// clears stored token
   /// Response: { status, message }
   Future<void> logout() async {
+    // Stop scoped workers before waiting for token revocation over the network.
+    _api.sessionRevision.value++;
     try {
       // Önce mevcut token'ı al (Servis yapına göre değişkenlik gösterebilir)
       final currentToken = await _api.getValidToken();

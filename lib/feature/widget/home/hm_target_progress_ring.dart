@@ -12,7 +12,7 @@ class _TargetProgressRing extends StatefulWidget {
 
   final double diameter;
   final double compactness;
-  final double progress; // 0.0 -> 1.2 (slight overflow allowed)
+  final double progress;
   final String percentageText;
   final bool hasLimit;
   final String limitText;
@@ -23,12 +23,10 @@ class _TargetProgressRing extends StatefulWidget {
 
 class _TargetProgressRingState extends State<_TargetProgressRing> {
   late List<Color> _gradientColors;
-  late double _clamped;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _clamped = widget.progress.clamp(0.0, 1.2);
     _gradientColors = [
       context.theme.info,
       context.theme.success,
@@ -47,7 +45,7 @@ class _TargetProgressRingState extends State<_TargetProgressRing> {
           child: CustomPaint(
             painter: _RingPainter(
               outlineColor: context.colorScheme.outline.withValues(alpha: 0.2),
-              progress: _clamped,
+              progress: widget.progress,
               gradientColors: _gradientColors,
             ),
             child: Center(

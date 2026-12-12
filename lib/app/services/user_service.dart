@@ -2,14 +2,23 @@ import 'package:dio/dio.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
 import 'package:fis_app_flutter/model/user_profile.dart';
 
-class UserService {
-  UserService({ApiClient? apiClient}) : _api = apiClient ?? ApiClient();
+class UserProfileLoadException implements Exception {
+  UserProfileLoadException(this.statusCode);
+  final int? statusCode;
+  @override
+  String toString() =>
+      'Kullanıcı bilgisi alınamadı${statusCode == null ? "" : " (HTTP $statusCode)"}.';
+}
 
-  final ApiClient _api;
+class UserService {
+  UserService({ApiClient? apiClient, Dio? dio})
+      : _dio = dio ?? (apiClient ?? ApiClient()).dio;
+
+  final Dio _dio;
 
   Future<UserProfile> fetchCurrentUser() async {
     try {
-      final response = await _api.dio.get<dynamic>('/api/users');
+      final response = await _dio.get<dynamic>('/api/users');
 
       if (response.statusCode == 200) {
         final map = _extractUserMap(response.data);
@@ -22,9 +31,7 @@ class UserService {
         'Kullanıcı bilgisi alınamadı (Kod: ${response.statusCode})',
       );
     } on DioException catch (e) {
-      throw Exception(
-        'UserService: ${e.response?.statusCode} - ${e.response?.data ?? e.message}',
-      );
+      throw UserProfileLoadException(e.response?.statusCode);
     }
   }
 
@@ -34,7 +41,7 @@ class UserService {
       throw Exception('Geçerli bir e-posta adresi bulunamadı');
     }
 
-    final response = await _api.dio.post<dynamic>(
+    final response = await _dio.post<dynamic>(
       '/api/auth/resend-email-verification',
       data: {'email': normalizedEmail},
     );
@@ -46,7 +53,7 @@ class UserService {
 
   Future<void> deleteAccount() async {
     try {
-      final response = await _api.dio.delete<dynamic>('/api/users');
+      final response = await _dio.delete<dynamic>('/api/users');
 
       if (response.statusCode != 200 &&
           response.statusCode != 202 &&
@@ -80,6 +87,7 @@ class UserService {
 
       if (map.containsKey('_id') ||
           map.containsKey('id') ||
+          map.containsKey('userId') ||
           map.containsKey('email')) {
         return map;
       }

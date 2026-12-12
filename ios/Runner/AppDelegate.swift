@@ -25,10 +25,11 @@ import ImageIO
           result(FlutterError(code: "invalid_image", message: "Image path is required", details: nil))
           return
         }
+        let quickScan = arguments["quickScan"] as? Bool ?? false
         self?.cropQueue.async {
           autoreleasepool {
             do {
-              let data = try Self.cropDocument(path: path)
+              let data = try Self.cropDocument(path: path, quickScan: quickScan)
               DispatchQueue.main.async { result(data.map { FlutterStandardTypedData(bytes: $0) }) }
             } catch {
               DispatchQueue.main.async {
@@ -42,7 +43,7 @@ import ImageIO
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  static func cropDocument(path: String) throws -> Data? {
+  static func cropDocument(path: String, quickScan: Bool = false) throws -> Data? {
     guard let image = CIImage(contentsOf: URL(fileURLWithPath: path), options: [.applyOrientationProperty: true]) else {
       throw NSError(domain: "ReceiptCrop", code: 1, userInfo: [NSLocalizedDescriptionKey: "Image could not be decoded"])
     }
@@ -60,12 +61,35 @@ import ImageIO
     // Prefer the largest document-shaped region, not text boxes inside it.
     let rectangles = (request.results ?? []).filter {
       let area = rectangleArea($0)
-      return area >= 0.08 && area <= 0.98
+      return area >= (quickScan ? 0.30 : 0.08) && area <= 0.98
     }
     guard let rectangle = rectangles.max(by: { rectangleArea($0) < rectangleArea($1) }) else { return nil }
     let extent = normalized.extent
     func vector(_ point: CGPoint) -> CIVector {
-      CIVector(x: point.x * extent.width, y: point.y * extent.height)
+      CIVector(x: (quickScan ? min(1, max(0, 0.5 + (point.x - 0.5) * 1.04)) : point.x) * extent.width, y: (quickScan ? min(1, max(0, 0.5 + (point.y - 0.5) * 1.04)) : point.y) * extent.height)
+    }
+    if quickScan {
+      // Do not crop away text (especially the VAT table). Inconclusive local
+      // OCR keeps the full photo; it never authorizes financial data.
+      let textRequest = VNRecognizeTextRequest()
+      textRequest.recognitionLevel = .accurate
+      textRequest.usesLanguageCorrection = false
+      textRequest.recognitionLanguages = ["en-US"]
+      do { try VNImageRequestHandler(cgImage: cgImage, orientation: .up).perform([textRequest]) }
+      catch { return nil }
+      let text = (textRequest.results ?? []).filter { ($0.topCandidates(1).first?.string.count ?? 0) >= 3 }
+      guard !text.isEmpty else { return nil }
+      let polygon = CGMutablePath()
+      polygon.addLines(between: [rectangle.topLeft, rectangle.topRight, rectangle.bottomRight, rectangle.bottomLeft].map {
+        CGPoint(x: min(1, max(0, 0.5 + ($0.x - 0.5) * 1.04)), y: min(1, max(0, 0.5 + ($0.y - 0.5) * 1.04)))
+      })
+      polygon.closeSubpath()
+      for line in text {
+        let box = line.boundingBox
+        let points = [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY),
+                      CGPoint(x: box.minX, y: box.maxY), CGPoint(x: box.maxX, y: box.maxY)]
+        if points.contains(where: { !polygon.contains($0) }) { return nil }
+      }
     }
     let crop = normalized.applyingFilter("CIPerspectiveCorrection", parameters: [
       "inputTopLeft": vector(rectangle.topLeft),
@@ -73,7 +97,7 @@ import ImageIO
       "inputBottomRight": vector(rectangle.bottomRight),
       "inputBottomLeft": vector(rectangle.bottomLeft)
     ])
-    let scale = min(1, 2560 / max(crop.extent.width, crop.extent.height))
+    let scale = min(1, (quickScan ? 4096 : 2560) / max(crop.extent.width, crop.extent.height))
     let resized = crop.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
     guard let output = context.createCGImage(resized, from: resized.extent) else { return nil }
     // Lossless intermediate; the shared pipeline applies JPEG quality 88 once.

@@ -1,9 +1,17 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:fis_app_flutter/app/config/api_config.dart';
 import 'package:fis_app_flutter/app/config/auth_config.dart';
 import 'package:fis_app_flutter/app/services/auth_navigation.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb;
+    show
+        TargetPlatform,
+        ValueNotifier,
+        defaultTargetPlatform,
+        kDebugMode,
+        kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,25 +31,23 @@ class ApiClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          final maskedBody = _maskSensitive(options.data);
-
           if (kDebugMode) {
-            print(
-              '--> ${options.method} ${options.uri}\nHeaders: ${options.headers}\nBody: $maskedBody',
-            );
+            print('--> ${options.method} ${options.uri.path}');
           }
           handler.next(options);
         },
         onResponse: (response, handler) {
           if (kDebugMode) {
-            print('<-- ${response.statusCode} ${response.requestOptions.uri}');
+            print(
+              '<-- ${response.statusCode} ${response.requestOptions.uri.path}',
+            );
           }
           handler.next(response);
         },
         onError: (e, handler) {
           if (kDebugMode) {
             print(
-              'xxx ${e.response?.statusCode ?? ''} ${e.requestOptions.uri} ${e.message}',
+              'xxx ${e.response?.statusCode ?? ''} ${e.requestOptions.uri.path}',
             );
           }
           handler.next(e);
@@ -53,6 +59,17 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           final token = _tokenCache ?? await getValidToken();
+          final requiredToken = options.extra['requiredSessionToken'];
+          if (requiredToken != null && requiredToken != token) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.cancel,
+                message: 'Session changed',
+              ),
+            );
+            return;
+          }
           if (token != null && token.isNotEmpty) {
             options.headers[AuthConfig.authorizationHeader] =
                 '${AuthConfig.bearerPrefix} $token';
@@ -66,7 +83,10 @@ class ApiClient {
           final path = e.requestOptions.uri.path;
           final isLoginRequest = path.endsWith('/api/auth/login');
 
-          if (e.response?.statusCode == 401 && !isLoginRequest) {
+          final requiredToken = e.requestOptions.extra['requiredSessionToken'];
+          if (e.response?.statusCode == 401 &&
+              !isLoginRequest &&
+              (requiredToken == null || requiredToken == _tokenCache)) {
             // Token expired or invalid
             await clearToken();
 
@@ -89,11 +109,13 @@ class ApiClient {
 
   // ---- Token storage
   final _storage = const FlutterSecureStorage();
+  final sessionRevision = ValueNotifier<int>(0);
   String? _tokenCache;
   int? _expCache;
 
   /// Save token and its expiry (in seconds since epoch)
   Future<void> saveToken(String token, {int? expUnixSeconds}) async {
+    sessionRevision.value++;
     _tokenCache = token;
     _expCache = expUnixSeconds;
     await _writeValue(AuthConfig.tokenKey, token);
@@ -121,12 +143,44 @@ class ApiClient {
   }
 
   Future<void> clearToken() async {
+    sessionRevision.value++;
     _tokenCache = null;
     _expCache = null;
     _dio.options.headers.remove(AuthConfig.authorizationHeader);
     _dio.options.headers.remove('Cookie');
     await _deleteValue(AuthConfig.tokenKey);
     await _deleteValue(AuthConfig.tokenExpKey);
+  }
+
+  Future<void> rememberScanOwner(String token, String userId) async {
+    await _writeValue(
+      'quick_scan_verified_owner',
+      jsonEncode({
+        'tokenHash': sha256.convert(utf8.encode(token)).toString(),
+        'userId': userId,
+      }),
+    );
+  }
+
+  Future<String?> scanOwner(String token) async {
+    final raw = await _readValue('quick_scan_verified_owner');
+    if (raw == null) return null;
+    try {
+      final dynamic data = jsonDecode(raw);
+      if (data is! Map<String, dynamic> ||
+          data['tokenHash'] is! String ||
+          data['userId'] is! String ||
+          (data['userId'] as String).isEmpty) {
+        return null;
+      }
+      return data['tokenHash'] == sha256.convert(utf8.encode(token)).toString()
+          ? data['userId'] as String?
+          : null;
+    } on FormatException {
+      // Derived identity cache may be refreshed from the authenticated API;
+      // receipt journals and images are never deleted to repair this cache.
+      return null;
+    }
   }
 
   bool get _useSharedPrefsStorage =>
@@ -159,29 +213,5 @@ class ApiClient {
     }
 
     await _storage.delete(key: key);
-  }
-
-  dynamic _maskSensitive(dynamic data) {
-    if (data is Map) {
-      final copy = <String, dynamic>{};
-      data.forEach((key, value) {
-        if (key is String) {
-          if (key.toLowerCase().contains('password')) {
-            copy[key] = '***';
-          } else {
-            copy[key] = _maskSensitive(value);
-          }
-        } else {
-          copy[key.toString()] = _maskSensitive(value);
-        }
-      });
-      return copy;
-    }
-
-    if (data is List) {
-      return data.map(_maskSensitive).toList();
-    }
-
-    return data;
   }
 }

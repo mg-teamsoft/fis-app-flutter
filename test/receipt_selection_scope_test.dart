@@ -12,7 +12,7 @@ void main() {
   setUpAll(() => initializeDateFormatting('tr_TR'));
 
   testWidgets(
-      'selection is limited to 100 and cleared on filtering and refresh',
+      'selection is limited to 100 and cleared on filtering and page reload',
       (tester) async {
     tester.view.physicalSize = const Size(1200, 1400);
     tester.view.devicePixelRatio = 1;
@@ -53,27 +53,40 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Seç'));
+    await tester.tap(find.text('Seçim Yap'));
     await tester.pump();
-    await tester.tap(find.text('Tüm aktarılabilirleri seç (en fazla 100)'));
+    await tester.tap(find.text('Tüm aktarılabilirleri seç'));
     await tester.pump();
     expect(find.textContaining('100/100 seçili'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Hatalı'));
+    expect(find.widgetWithText(ChoiceChip, 'Tümü (105)'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Hatalı (105)'));
     await tester.pumpAndSettle();
     expect(find.textContaining('0/100 seçili'), findsOneWidget);
-    await tester.tap(find.text('Tüm aktarılabilirleri seç (en fazla 100)'));
+    expect(find.widgetWithText(ChoiceChip, 'Tümü (105)'), findsOneWidget);
+    await tester.tap(find.text('Tüm aktarılabilirleri seç'));
     await tester.pump();
     eligible = false;
-    await tester.tap(find.byTooltip('Listeyi yenile'));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeApp.light,
+        home: const Scaffold(body: PageReceiptGallery()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Seçim Yap'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Hatalı (0)'));
     await tester.pumpAndSettle();
     expect(find.textContaining('0/100 seçili'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Tümü (105)'), findsOneWidget);
     expect(
-      find.textContaining('Yüklenen filtre kapsamı: 0 fiş'),
+      find.widgetWithText(ChoiceChip, 'Hatalı (0)'),
       findsOneWidget,
     );
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Aktarılan'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Aktarılan (105)'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('105 aktarılmış'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Aktarılan (105)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -113,8 +126,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextButton, 'Seç'), findsNothing);
-    expect(find.text('OCR işlemleri'), findsNothing);
+    expect(find.text('Seçim Yap'), findsNothing);
+    expect(find.text('Tarama durumları'), findsNothing);
     expect(find.byType(Checkbox), findsNothing);
     expect(tester.takeException(), isNull);
   });

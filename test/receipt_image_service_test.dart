@@ -158,6 +158,52 @@ void main() {
     expect(compressor.inputBytes, isNull);
   });
 
+  test('quick scan rejects uniform or blurred-to-uniform photos before upload',
+      () async {
+    final originalImage = File('${directory.path}/blank.png');
+    await originalImage
+        .writeAsBytes(img.encodePng(img.Image(width: 800, height: 1600)));
+    await expectLater(
+      ReceiptImageService.prepare(XFile(originalImage.path), quickScan: true),
+      throwsFormatException,
+    );
+    expect(compressor.inputBytes, isNull);
+    expect(originalImage.existsSync(), isTrue);
+  });
+  test(
+      'quick scan fallback keeps full long image and writes into persistent target',
+      () async {
+    noDocument = true;
+    final pixels = img.Image(width: 800, height: 4000);
+    img.fill(pixels, color: img.ColorRgb8(255, 255, 255));
+    for (var y = 20; y < 3980; y += 24) {
+      img.drawLine(
+        pixels,
+        x1: 30,
+        y1: y,
+        x2: 770,
+        y2: y,
+        color: img.ColorRgb8(0, 0, 0),
+        thickness: 3,
+      );
+    }
+    final originalImage = File('${directory.path}/long.png');
+    final bytes = img.encodePng(pixels);
+    await originalImage.writeAsBytes(bytes);
+    final target = '${directory.path}/persistent.jpg';
+    final result = await ReceiptImageService.prepare(
+      XFile(originalImage.path),
+      quickScan: true,
+      outputPath: target,
+    );
+    expect(result.path, target);
+    expect(compressor.inputBytes, bytes);
+    expect(compressor.width, 800);
+    expect(compressor.height, 4000);
+    expect(originalImage.existsSync(), isTrue);
+    expect(File(target).existsSync(), isTrue);
+    expect(File('$target.pending').existsSync(), isFalse);
+  });
   test('cleanup deletes only generated outputs and preserves gallery sources',
       () async {
     final outputDirectory =

@@ -1,10 +1,11 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/customer_service.dart';
 import 'package:fis_app_flutter/app/services/file_download_service.dart';
+import 'package:fis_app_flutter/app/services/quick_scan_queue.dart';
 import 'package:fis_app_flutter/app/services/receipt_api_service.dart';
+import 'package:fis_app_flutter/app/utils/receipt_search.dart';
 import 'package:fis_app_flutter/core/capitalize.dart';
 import 'package:fis_app_flutter/feature/model/receipt_model.dart';
 import 'package:fis_app_flutter/feature/page/receipt_detail_page.dart';
@@ -14,6 +15,7 @@ import 'package:fis_app_flutter/model/receipt_export.dart';
 import 'package:fis_app_flutter/model/receipt_status.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 part '../controller/receipt_gallery_controller.dart';
 part '../view/receipt_gallery_view.dart';
@@ -48,7 +50,6 @@ class _PageReceiptGalleryState extends State<PageReceiptGallery>
         loadReceipts: _loadReceipts,
         showOverlay: _showOverlay,
         openDetails: _openDetails,
-        fuzzyMatch: _fuzzyMatch,
         pickDateRange: _pickDateRange,
         clearDateRange: _clearDateRange,
         customerItems: _customerItems,
@@ -69,7 +70,6 @@ class _PageReceiptGalleryState extends State<PageReceiptGallery>
         isSearching: _isSearching,
         filteredReceipts: _filteredReceipts,
         error: _error,
-        debounce: _debounce,
         selectedDateRange: _selectedDateRange,
       ),
     );
