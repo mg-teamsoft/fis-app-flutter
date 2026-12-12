@@ -80,9 +80,18 @@ import ImageIO
       let text = (textRequest.results ?? []).filter { ($0.topCandidates(1).first?.string.count ?? 0) >= 3 }
       guard !text.isEmpty else { return nil }
       let polygon = CGMutablePath()
-      polygon.addLines(between: [rectangle.topLeft, rectangle.topRight, rectangle.bottomRight, rectangle.bottomLeft].map {
-        CGPoint(x: min(1, max(0, 0.5 + ($0.x - 0.5) * 1.04)), y: min(1, max(0, 0.5 + ($0.y - 0.5) * 1.04)))
-      })
+      let corners: [CGPoint] = [
+        rectangle.topLeft, rectangle.topRight, rectangle.bottomRight, rectangle.bottomLeft
+      ]
+      var expandedCorners: [CGPoint] = []
+      for corner in corners {
+        let expandedX: CGFloat = 0.5 + (corner.x - 0.5) * 1.04
+        let expandedY: CGFloat = 0.5 + (corner.y - 0.5) * 1.04
+        let x: CGFloat = min(1, max(0, expandedX))
+        let y: CGFloat = min(1, max(0, expandedY))
+        expandedCorners.append(CGPoint(x: x, y: y))
+      }
+      polygon.addLines(between: expandedCorners)
       polygon.closeSubpath()
       for line in text {
         let box = line.boundingBox
