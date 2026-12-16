@@ -1,8 +1,8 @@
 import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/widget/twice_button.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final width in <double>[
@@ -19,8 +19,9 @@ void main() {
     440,
   ]) {
     for (final scale in <double>[1, 1.3, 2]) {
-      testWidgets('Full action labels at width $width and text scale $scale',
-          (tester) async {
+      testWidgets('Full action labels at width $width and text scale $scale', (
+        tester,
+      ) async {
         final size = Size(width, 956);
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = size;
@@ -74,8 +75,9 @@ void main() {
           final bounds = tester.getRect(button);
           for (final box in boxes) {
             final topLeft = paragraph.localToGlobal(Offset(box.left, box.top));
-            final bottomRight =
-                paragraph.localToGlobal(Offset(box.right, box.bottom));
+            final bottomRight = paragraph.localToGlobal(
+              Offset(box.right, box.bottom),
+            );
             expect(bounds.contains(topLeft), isTrue);
             expect(bounds.contains(bottomRight), isTrue);
           }

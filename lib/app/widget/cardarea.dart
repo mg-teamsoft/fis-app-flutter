@@ -1,8 +1,8 @@
 import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/widget/cardinvoice.dart';
 import 'package:fis_app_flutter/model/home_summary.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 class WidgetCardArea extends StatelessWidget {
   const WidgetCardArea({
@@ -13,8 +13,10 @@ class WidgetCardArea extends StatelessWidget {
   final HomeSummary summary;
   @override
   Widget build(BuildContext context) {
-    final currencyFormatter =
-        NumberFormat.currency(locale: 'tr_TR', symbol: '₺');
+    final currencyFormatter = NumberFormat.currency(
+      locale: 'tr_TR',
+      symbol: '₺',
+    );
     final dateFormatter = DateFormat('d MMMM', 'tr_TR');
 
     final receipts = summary.recentReceipts;
@@ -34,8 +36,9 @@ class WidgetCardArea extends StatelessWidget {
       itemBuilder: (context, index) {
         final item = receipts[index];
         final date = item.transactionDate;
-        final dateText =
-            date != null ? dateFormatter.format(date) : 'Tarih bilgisi yok';
+        final dateText = date != null
+            ? dateFormatter.format(date)
+            : 'Tarih bilgisi yok';
         final amountText = currencyFormatter.format(item.totalAmount);
 
         return Padding(

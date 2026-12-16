@@ -1,5 +1,5 @@
 import 'package:fis_app_flutter/model/receipt_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ReceiptStatusBadges extends StatelessWidget {
   const ReceiptStatusBadges({required this.state, super.key});
@@ -8,14 +8,14 @@ class ReceiptStatusBadges extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     Widget badge(String text, IconData icon, {bool error = false}) => Chip(
-          avatar: Icon(
-            icon,
-            size: 16,
-            color: error ? colors.error : colors.primary,
-          ),
-          label: Text(text, style: const TextStyle(fontSize: 11)),
-          visualDensity: VisualDensity.compact,
-        );
+      avatar: Icon(
+        icon,
+        size: 16,
+        color: error ? colors.error : colors.primary,
+      ),
+      label: Text(text, style: const TextStyle(fontSize: 11)),
+      visualDensity: VisualDensity.compact,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

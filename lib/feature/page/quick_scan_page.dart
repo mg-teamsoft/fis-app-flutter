@@ -6,8 +6,8 @@ import 'package:fis_app_flutter/app/services/quick_scan_queue.dart';
 import 'package:fis_app_flutter/core/permission_service.dart';
 import 'package:fis_app_flutter/feature/widget/quick_scan_stats.dart';
 import 'package:fis_app_flutter/model/quick_scan.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// The camera owns capture only; delivery outlives this route.
@@ -83,8 +83,7 @@ class _QuickScanPageState extends State<QuickScanPage>
       await camera?.dispose();
       if (mounted) {
         setState(
-          () => _error =
-              'Kamera açılamadı. Kamera iznini ve oturumunuzu kontrol edip tekrar deneyin.',
+          () => _error = 'Kamera açılamadı. Kamera iznini ve oturumunuzu kontrol edip tekrar deneyin.',
         );
       }
     } finally {
@@ -125,8 +124,7 @@ class _QuickScanPageState extends State<QuickScanPage>
     final queue = context.read<QuickScanQueue>();
     if (!queue.canCapture) {
       setState(
-        () => _error =
-            'Kuyruk hazır değil veya dolu. İşlemler bölümünü ve hesap kotanızı kontrol edin.',
+        () => _error = 'Kuyruk hazır değil veya dolu. İşlemler bölümünü ve hesap kotanızı kontrol edin.',
       );
       return;
     }
@@ -141,15 +139,16 @@ class _QuickScanPageState extends State<QuickScanPage>
       // Delete only the camera's temporary source after durable queue success.
       try {
         await File(photo.path).delete();
-      } on FileSystemException {/* Cache only. */}
+      } on FileSystemException {
+        /* Cache only. */
+      }
       if (mounted) {
         unawaited(HapticFeedback.lightImpact());
       }
     } on FileSystemException {
       if (mounted) {
         setState(
-          () => _error =
-              'Fotoğraf kaydedilemedi. Cihazın boş depolama alanını kontrol edin.',
+          () => _error = 'Fotoğraf kaydedilemedi. Cihazın boş depolama alanını kontrol edin.',
         );
       }
     } on Exception {
@@ -180,8 +179,9 @@ class _QuickScanPageState extends State<QuickScanPage>
   @override
   Widget build(BuildContext context) {
     final queue = context.watch<QuickScanQueue>();
-    final session =
-        queue.records.where((s) => s.scanSessionId == _sessionId).toList();
+    final session = queue.records
+        .where((s) => s.scanSessionId == _sessionId)
+        .toList();
     final counts = ScanSessionCounts(session);
     final latest = session.isEmpty ? null : session.last;
     final camera = _camera;
@@ -226,8 +226,9 @@ class _QuickScanPageState extends State<QuickScanPage>
                       ),
               ),
               ConstrainedBox(
-                constraints:
-                    BoxConstraints(maxHeight: constraints.maxHeight * .5),
+                constraints: BoxConstraints(
+                  maxHeight: constraints.maxHeight * .5,
+                ),
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
@@ -247,6 +248,18 @@ class _QuickScanPageState extends State<QuickScanPage>
                           child: Text(
                             'Son fotoğraf: ${latest.label}${latest.errorMessage == null ? "" : "\n${latest.errorMessage}"}',
                           ),
+                        ),
+                      for (final message
+                          in session
+                              .where((scan) => scan.discarded)
+                              .map((scan) => scan.discardMessage)
+                              .toSet())
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          child: Text(message),
                         ),
                       if (!queue.ready)
                         TextButton(

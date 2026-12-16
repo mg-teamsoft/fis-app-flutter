@@ -1,6 +1,6 @@
 import 'package:fis_app_flutter/core/theme/extension.dart';
 import 'package:fis_app_flutter/core/theme/scheme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class ThemeApp {
   ThemeApp._();

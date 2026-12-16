@@ -56,19 +56,36 @@ class __ReceiptResultViewState extends State<_ReceiptResultView> {
                 itemBuilder: (_, i) {
                   final it = widget.items[i];
                   final jobId = it.jobId!;
-                  final s = widget.state
-                      .putIfAbsent(jobId, () => _ItemState(item: it));
-                  final wide = MediaQuery.of(context).size.width > 700;
-                  final isSelected = s.selected ?? (s.receipt != null);
-                  final submitted = widget.submitting;
-                  final controller =
-                      s.photoController ??= PhotoViewController();
-
+                  final s = widget.state.putIfAbsent(
+                    jobId,
+                    () => _ItemState(item: it),
+                  );
+                  final controller = s.photoController ??=
+                      PhotoViewController();
                   final image = _ReceiptResultClipRect(
                     item: it,
                     bytesCache: widget.bytesCache,
                     photoController: controller,
                   );
+                  if (s.discarded) {
+                    return Card(
+                      key: ValueKey('discarded-$jobId'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(height: 260, child: image),
+                          ListTile(
+                            leading: const Icon(Icons.info_outline),
+                            title: const Text('Elendi'),
+                            subtitle: Text(s.disposition.userMessage),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  final wide = MediaQuery.of(context).size.width > 700;
+                  final isSelected = s.selected ?? (s.receipt != null);
+                  final submitted = widget.submitting;
 
                   final editor = _ReceiptResultEditorArea(
                     state: s,
@@ -93,12 +110,14 @@ class __ReceiptResultViewState extends State<_ReceiptResultView> {
                 },
               ),
             ),
-            _ReceiptResultButtonArea(
-              hasSuccessfulSubmission: widget.hasSuccessfulSubmission,
-              submitting: widget.submitting,
-              state: widget.state,
-              approveAll: widget.approveAll,
-            ),
+            if (widget.state.isEmpty ||
+                widget.state.values.any((s) => !s.discarded))
+              _ReceiptResultButtonArea(
+                hasSuccessfulSubmission: widget.hasSuccessfulSubmission,
+                submitting: widget.submitting,
+                state: widget.state,
+                approveAll: widget.approveAll,
+              ),
           ],
         ),
       ),

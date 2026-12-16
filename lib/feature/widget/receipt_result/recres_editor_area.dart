@@ -28,10 +28,14 @@ class __ReceiptResultEditorAreaState extends State<_ReceiptResultEditorArea> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.state.discarded) {
+      return Text(widget.state.disposition.userMessage);
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
-        color:
-            context.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        color: context.colorScheme.surfaceContainerHighest.withValues(
+          alpha: 0.4,
+        ),
         borderRadius: ThemeRadius.circular12,
       ),
       child: Padding(
@@ -84,8 +88,8 @@ class __ReceiptResultEditorAreaState extends State<_ReceiptResultEditorArea> {
                         setState(() => widget.state.showErrors = false);
                       }
                     }
-                    final encoded =
-                        const JsonEncoder.withIndent('  ').convert(updated);
+                    final encoded = const JsonEncoder.withIndent('  ')
+                        .convert(updated);
                     final controller = widget.state.controller;
                     if (controller != null) {
                       controller.value = TextEditingValue(

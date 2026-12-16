@@ -2,12 +2,13 @@ import 'package:dio/dio.dart';
 import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
 import 'package:fis_app_flutter/feature/page/receipt_table_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('warnings mark fields without exposing metadata or extras',
-      (tester) async {
+  testWidgets('warnings mark fields without exposing metadata or extras', (
+    tester,
+  ) async {
     final interceptor = InterceptorsWrapper(
       onRequest: (options, handler) {
         handler.resolve(

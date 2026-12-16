@@ -108,14 +108,27 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
   }
 
   Future<void> _pollOne(_ItemState s) async {
+    if (s.discarded) return;
     final jobId = s.item.jobId!;
     try {
       final resp = await _jobs.getJob(jobId);
       if (!mounted || !identical(_state[jobId], s)) return;
 
-      final jobObj = (resp['job'] is Map)
-          ? Map<String, dynamic>.from(resp['job'] as Map)
-          : Map<String, dynamic>.from(resp as Map);
+      final jobObj = scanResponseData(resp);
+      s.disposition = DocumentDisposition.fromJson(jobObj);
+      if (s.discarded) {
+        _disposeItemAfterUnmount(s);
+        s
+          ..status = StatusType.discarded.name
+          ..needsReview = false
+          ..selected = false
+          ..lastError = null
+          ..countdown = 0
+          ..receipt = null
+          ..rawReceipt = null;
+        if (mounted) setState(() {});
+        return;
+      }
 
       s
         ..status = (jobObj['status'] as String?) ?? s.status
@@ -134,9 +147,10 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
       s.needsReview = s.jobState.processingStatus == 'REVIEW_REQUIRED'
           ? true
           : s.jobState.processingStatus == 'COMPLETED'
-              ? (needsReview == true)
-              : null;
-      final message = s.jobState.processingError?.userMessage ??
+          ? (needsReview == true)
+          : null;
+      final message =
+          s.jobState.processingError?.userMessage ??
           (s.status == StatusType.error.name ||
                   s.status == StatusType.failed.name
               ? receiptErrorMessage('PROCESSING_FAILED')
@@ -336,7 +350,7 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
       final s = entry.value;
       final jobId = s.item.jobId;
       final isSelected = s.selected ?? (s.receipt != null);
-      if (!isSelected) continue;
+      if (s.discarded || !isSelected) continue;
 
       if (s.status == StatusType.done.name &&
           _collectErrors(s.receipt).isNotEmpty) {
@@ -432,8 +446,8 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
     final msg = failCount == 0
         ? "✅ $okCount fiş Excel'e yazıldı"
         : messages.isEmpty
-            ? '✅ $okCount yazıldı • ❌ $failCount başarısız'
-            : '✅ $okCount yazıldı • ❌ $failCount başarısız\n${messages.toSet().join('\n')}';
+        ? '✅ $okCount yazıldı • ❌ $failCount başarısız'
+        : '✅ $okCount yazıldı • ❌ $failCount başarısız\n${messages.toSet().join('\n')}';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: ThemeTypography.bodyLarge(
@@ -446,10 +460,10 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
       ),
     );
 
-    if (okCount > 0 && _items.isEmpty) {
+    if (okCount > 0 && _state.values.every((state) => state.discarded)) {
       await Future<void>.delayed(const Duration(seconds: 3));
-      if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      await Navigator.of(context).pushNamedAndRemoveUntil(
+      if (!mounted || ModalRoute.of(this.context)?.isCurrent != true) return;
+      await Navigator.of(this.context).pushNamedAndRemoveUntil(
         '/home',
         (route) => route.isFirst,
       );
@@ -563,8 +577,9 @@ mixin _ConnectionReceiptResult on State<PageReceiptResult> {
   }
 
   Map<String, dynamic> _delocalizeReceiptIfNeeded(Map<String, dynamic> source) {
-    final containsLocalizedKey =
-        source.keys.any((key) => _localizedReceiptKeys.contains(key));
+    final containsLocalizedKey = source.keys.any(
+      (key) => _localizedReceiptKeys.contains(key),
+    );
     if (!containsLocalizedKey) {
       final normalized = Map<String, dynamic>.from(source)
         ..remove('extractionWarnings');

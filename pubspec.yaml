@@ -19,7 +19,8 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 version: 1.2.6+24
 
 environment:
-  sdk: ^3.6.2
+  sdk: ^3.13.0
+  flutter: ">=3.50.3"
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -36,11 +37,11 @@ dependencies:
   # --- Networking ---
   dio: ^5.7.0
   path_provider: ^2.1.4
-  open_filex: ^4.5.0 # HTTP client with interceptors (better than http)
+  open_filex: ^5.0.0 # Open downloaded files in native applications
   crypto: ^3.0.3
 
   # --- Secure storage ---
-  flutter_secure_storage: ^9.0.0 # to store JWT tokens securely
+  flutter_secure_storage: ^10.3.1 # to store JWT tokens securely
 
   # --- State management ---
   provider: ^6.1.5+1 # simple state management (alternative: riverpod, bloc)
@@ -52,7 +53,8 @@ dependencies:
   window_manager: ^0.5.1
 
   # --- Permission handler ---
-  permission_handler: ^12.0.1
+  permission_handler: ^12.0.3
+  permission_handler_apple: ^9.7.0 # Require the SPM-capable iOS implementation
 
   # --- Camera & image selection ---
   image_picker: ^1.0.7
@@ -79,6 +81,9 @@ dependencies:
   in_app_purchase: ^3.2.0
   http: ^1.2.2
   flutter_image_compress: ^2.5.1
+  material_ui: ^1.13.0
+  flutter_web_plugins:
+    sdk: flutter
 dev_dependencies:
   flutter_launcher_icons: ^0.13.1
   flutter_test:
@@ -141,8 +146,7 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
   config:
-    enable-uiscene-migration: false
-    enable-swift-package-manager: false
+    enable-swift-package-manager: true
 fonts:
   - family: Manrope
     fonts:

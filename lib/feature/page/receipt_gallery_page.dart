@@ -9,12 +9,13 @@ import 'package:fis_app_flutter/app/utils/receipt_search.dart';
 import 'package:fis_app_flutter/core/capitalize.dart';
 import 'package:fis_app_flutter/feature/model/receipt_model.dart';
 import 'package:fis_app_flutter/feature/page/receipt_detail_page.dart';
+import 'package:fis_app_flutter/feature/widget/receipt_edit_dialog.dart';
 import 'package:fis_app_flutter/feature/widget/receipt_jobs_dialog.dart';
 import 'package:fis_app_flutter/feature/widget/receipt_status_badges.dart';
 import 'package:fis_app_flutter/model/receipt_export.dart';
 import 'package:fis_app_flutter/model/receipt_status.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 part '../controller/receipt_gallery_controller.dart';

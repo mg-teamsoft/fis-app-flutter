@@ -6,11 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:window_manager/window_manager.dart';
 
-abstract class PlatformInit {
+sealed class PlatformInit {
   Future<void> prepare();
 }
 
-class _MobileInit implements PlatformInit {
+class _MobileInit extends PlatformInit {
   @override
   Future<void> prepare() async {
     WidgetsFlutterBinding.ensureInitialized();
@@ -28,14 +28,14 @@ class _MobileInit implements PlatformInit {
   }
 }
 
-class _WebInit implements PlatformInit {
+class _WebInit extends PlatformInit {
   @override
   Future<void> prepare() async {
     usePathUrlStrategy();
   }
 }
 
-class _DesktopInit implements PlatformInit {
+class _DesktopInit extends PlatformInit {
   @override
   Future<void> prepare() async {
     await windowManager.ensureInitialized();

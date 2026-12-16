@@ -77,6 +77,10 @@ class __ReceiptDetailBuilderState extends State<_ReceiptDetailBuilder> {
             ReceiptStatusBadges(state: detail.receiptStatus),
             if (widget.customerUserId == null)
               TextButton.icon(
+                style: TextButton.styleFrom(
+                  backgroundColor: Colors.blue.shade700,
+                  foregroundColor: Colors.white,
+                ),
                 icon: const Icon(Icons.edit_outlined),
                 label: const Text('Fiş bilgilerini düzenle'),
                 onPressed: () async {
@@ -93,6 +97,13 @@ class __ReceiptDetailBuilderState extends State<_ReceiptDetailBuilder> {
               ),
             _InfoCard(
               entries: [
+                _ReceiptDetailInfoRow(
+                  label: 'Firma VKN',
+                  value: detail.businessTaxNo?.trim().isNotEmpty ?? false
+                      ? detail.businessTaxNo!.trim()
+                      : '—',
+                ),
+                _DividerRow(),
                 _ReceiptDetailInfoRow(
                   label: 'Fiş No',
                   value: detail.receiptNumber,
@@ -111,12 +122,12 @@ class __ReceiptDetailBuilderState extends State<_ReceiptDetailBuilder> {
                   value: widget.currencyFormatter.format(detail.vatAmount),
                   secondaryLabel:
                       detail.vatBreakdown.isEmpty && detail.vatRate > 0
-                          ? 'KDV Oranı'
-                          : null,
+                      ? 'KDV Oranı'
+                      : null,
                   secondaryValue:
                       detail.vatBreakdown.isEmpty && detail.vatRate > 0
-                          ? '%${detail.vatRate}'
-                          : null,
+                      ? '%${detail.vatRate}'
+                      : null,
                 ),
                 for (final row in detail.vatBreakdown)
                   _ReceiptDetailInfoRow(

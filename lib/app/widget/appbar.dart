@@ -4,7 +4,7 @@ import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/notification_service.dart';
 import 'package:fis_app_flutter/app/widget/popmenu.dart';
 import 'package:fis_app_flutter/app/widget/popmenuitem.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 part 'notification_button.dart';

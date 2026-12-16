@@ -17,8 +17,13 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
   final Set<String> _editedFields = {};
 
   String? _warningOf(String key) {
+    if (key == 'vatBreakdown') {
+      final errors = VatDetail.errors(_vatRows);
+      if (errors.isNotEmpty) return errors.first;
+    }
     final extras = _current['Diğer Alanlar'];
-    final raw = _current['extractionWarnings'] ??
+    final raw =
+        _current['extractionWarnings'] ??
         (extras is Map ? extras['extractionWarnings'] : null);
     final warnings = raw is List ? raw.whereType<String>().toSet() : <String>{};
     if (_editedFields.contains(key)) {
@@ -52,7 +57,16 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
           return 'Toplam KDV tutarını fişten kontrol edin.';
         }
       case 'vatBreakdown':
-        if (warnings.contains('vat_table_not_verified')) {
+        if (warnings.any(
+          const {
+            'vat_table_not_verified',
+            'vat_evidence_incomplete',
+            'vat_evidence_inconsistent',
+            'vat_total_inconsistent',
+            'vat_gross_inconsistent',
+            'duplicate_vat_rate',
+          }.contains,
+        )) {
           return 'KDV oran ve tutarlarını fişten kontrol edin.';
         }
     }
@@ -60,28 +74,33 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
   }
 
   List<
-      ({
-        TextEditingController ctrl,
-        String key,
-        String? err,
-        bool highlight,
-        String label,
-        bool readOnly
-      })> get _scalarRows => <({
-        String label,
-        String key,
-        TextEditingController ctrl,
-        bool highlight,
-        bool readOnly,
-        String? err,
-      })>[
+    ({
+      TextEditingController ctrl,
+      String key,
+      String? err,
+      bool highlight,
+      String label,
+      bool readOnly,
+    })
+  >
+  get _scalarRows =>
+      <
+        ({
+          String label,
+          String key,
+          TextEditingController ctrl,
+          bool highlight,
+          bool readOnly,
+          String? err,
+        })
+      >[
         (
           label: 'Şirket Adı',
           key: 'businessName',
           ctrl: _businessName,
           highlight: false,
           readOnly: false,
-          err: _errorOf('businessName', _businessName, required: true)
+          err: _errorOf('businessName', _businessName, required: true),
         ),
         (
           label: 'Tarih',
@@ -89,7 +108,7 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
           ctrl: _date,
           highlight: false,
           readOnly: false,
-          err: _errorOf('transactionDate', _date, required: true)
+          err: _errorOf('transactionDate', _date, required: true),
         ),
         (
           label: 'Fiş No',
@@ -97,7 +116,7 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
           ctrl: _receiptNo,
           highlight: false,
           readOnly: false,
-          err: _errorOf('receiptNumber', _receiptNo)
+          err: _errorOf('receiptNumber', _receiptNo),
         ),
         // KDV Tutarı — editable, value comes from backend
         (
@@ -106,7 +125,7 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
           ctrl: _vat,
           highlight: false,
           readOnly: false,
-          err: _errorOf('vatAmount', _vat, numeric: true)
+          err: _errorOf('vatAmount', _vat, numeric: true),
         ),
         (
           label: 'Toplam Tutar',
@@ -114,7 +133,7 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
           ctrl: _total,
           highlight: true,
           readOnly: false,
-          err: _errorOf('totalAmount', _total, required: true, numeric: true)
+          err: _errorOf('totalAmount', _total, required: true, numeric: true),
         ),
         (
           label: 'İşlem Türü',
@@ -122,7 +141,7 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
           ctrl: _transType,
           highlight: false,
           readOnly: false,
-          err: _errorOf('transactionType', _transType)
+          err: _errorOf('transactionType', _transType),
         ),
         (
           label: 'Ödeme Türü',
@@ -130,15 +149,15 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
           ctrl: _paymentType,
           highlight: false,
           readOnly: false,
-          err: _errorOf('paymentType', _paymentType)
+          err: _errorOf('paymentType', _paymentType),
         ),
         (
-          label: 'Vergi No',
+          label: 'Firma VKN',
           key: 'businessTaxNo',
           ctrl: _businessTaxNo,
           highlight: false,
           readOnly: false,
-          err: _errorOf('businessTaxNo', _businessTaxNo)
+          err: _errorOf('businessTaxNo', _businessTaxNo),
         ),
       ];
 
@@ -147,11 +166,16 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
     super.initState();
     _current = Map<String, dynamic>.from(widget.data);
     _initControllers();
-    _vatRows = VatDetail.parse(_current['vatBreakdown'])
-        .map((r) => r.toJson())
-        .toList();
+    final rawRows = _current['vatBreakdown'];
+    _vatRows = rawRows is List
+        ? rawRows
+              .whereType<Map<dynamic, dynamic>>()
+              .map(Map<String, dynamic>.from)
+              .toList()
+        : [];
+
     final oldRate = VatDetail.number(_vatRate.text);
-    if (_vatRows.isEmpty && oldRate != null && oldRate > 0) {
+    if (_vatRows.isEmpty && oldRate != null && oldRate >= 0 && oldRate <= 100) {
       _vatRows.add(
         {'vatRate': oldRate, 'vatAmount': VatDetail.number(_vat.text) ?? 0},
       );
@@ -177,9 +201,12 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
     _paymentType = TextEditingController(
       text: _pick<String>(['Ödeme Türü', 'Ödeme Tipi', 'paymentType']) ?? '',
     );
+    final transactionType = _current['transactionType'];
     _vatRate = TextEditingController(
-      text:
-          _fmtVatRate(_pick<dynamic>(['KDV (%)', 'KDV Oranı (%)', 'vatRate'])),
+      text: _fmtVatRate(
+        _pick<dynamic>(['KDV (%)', 'KDV Oranı (%)', 'vatRate']) ??
+            (transactionType is Map ? transactionType['kdvRate'] : null),
+      ),
     );
     _businessTaxNo = TextEditingController(
       text: _fmt(
@@ -258,10 +285,12 @@ mixin _ConnectionReceiptTable on State<PageReceiptTable> {
 
   String _fmtVatRate(dynamic v) {
     if (v == null) return '';
-    if (v is num) return v.toStringAsFixed(0);
+    if (v is num) return v.toString().replaceFirst(RegExp(r'\.0$'), '');
     final text = v.toString().trim();
     final parsed = double.tryParse(text.replaceAll(',', '.'));
-    return parsed == null ? text : parsed.toStringAsFixed(0);
+    return parsed == null
+        ? text
+        : parsed.toString().replaceFirst(RegExp(r'\.0$'), '');
   }
 
   void _onScalarChanged() {

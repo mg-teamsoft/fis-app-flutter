@@ -4,11 +4,13 @@ class _NotificationCard extends StatefulWidget {
   const _NotificationCard({
     required this.notification,
     required this.onTap,
+    required this.onRead,
     super.key,
   });
 
   final NotificationModel notification;
   final VoidCallback onTap;
+  final VoidCallback onRead;
 
   @override
   State<_NotificationCard> createState() => _NotificationCardState();
@@ -22,16 +24,16 @@ class _NotificationCardState extends State<_NotificationCard> {
     return switch (notification.category) {
       'campaign' => ('Kampanya', Icons.campaign_rounded, colors.secondary),
       'version' => (
-          'Sürüm Güncelleme',
-          Icons.system_update_rounded,
-          colors.primary
-        ),
+        'Sürüm Güncelleme',
+        Icons.system_update_rounded,
+        colors.primary,
+      ),
       'news' => ('Haber', Icons.newspaper_rounded, colors.tertiary),
       'contactNotes' => (
-          'Kontak Kişisi',
-          Icons.person_outline_rounded,
-          colors.secondary
-        ),
+        'Kontak Kişisi',
+        Icons.person_outline_rounded,
+        colors.secondary,
+      ),
       _ => ('Bildirim', Icons.notifications_outlined, colors.primary),
     };
   }
@@ -64,19 +66,19 @@ class _NotificationCardState extends State<_NotificationCard> {
         : colors.surfaceContainerLowest;
 
     Widget badge(String text, Color color) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            text,
-            style: context.textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        );
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: context.textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
 
     return Semantics(
       label: unread ? 'Okunmamış bildirim' : 'Okunmuş bildirim',
@@ -101,8 +103,10 @@ class _NotificationCardState extends State<_NotificationCard> {
                         color: unread ? accent : accent.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child:
-                          Icon(icon, color: unread ? colors.surface : accent),
+                      child: Icon(
+                        icon,
+                        color: unread ? colors.surface : accent,
+                      ),
                     ),
                     if (unread)
                       Positioned(
@@ -142,8 +146,9 @@ class _NotificationCardState extends State<_NotificationCard> {
                         notification.title,
                         style: context.textTheme.titleSmall?.copyWith(
                           color: colors.onSurface,
-                          fontWeight:
-                              unread ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: unread
+                              ? FontWeight.w800
+                              : FontWeight.w600,
                         ),
                       ),
                       if (summary.isNotEmpty) ...[
@@ -168,8 +173,10 @@ class _NotificationCardState extends State<_NotificationCard> {
                         const SizedBox(height: 8),
                         TextButton.icon(
                           iconAlignment: IconAlignment.end,
-                          onPressed: () =>
-                              setState(() => _expanded = !_expanded),
+                          onPressed: () {
+                            setState(() => _expanded = !_expanded);
+                            if (_expanded) widget.onRead();
+                          },
                           icon: Icon(
                             _expanded ? Icons.expand_less : Icons.expand_more,
                           ),

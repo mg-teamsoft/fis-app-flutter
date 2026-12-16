@@ -17,7 +17,7 @@ final class _ReceiptListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ReceiptSelectionRow(
       receipt: summary,
-      builder: (checkbox) => Container(
+      builder: (checkbox, guidance) => Container(
         margin: const ThemePadding.marginBottom12(),
         decoration: BoxDecoration(
           borderRadius: ThemeRadius.circular16,
@@ -50,59 +50,65 @@ final class _ReceiptListTile extends StatelessWidget {
             onTap: () => onOpenDetails(summary),
             child: Padding(
               padding: const ThemePadding.all16(),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (checkbox != null) ...[
-                    checkbox,
-                    const SizedBox(width: 8),
-                  ],
-                  Container(
-                    padding: const ThemePadding.all10(),
-                    decoration: BoxDecoration(
-                      color: context.colorScheme.primaryContainer
-                          .withValues(alpha: 0.5),
-                      borderRadius: ThemeRadius.circular12,
-                    ),
-                    child: Icon(
-                      Icons.receipt_rounded,
-                      color: context.colorScheme.onSurface,
-                      size: ThemeSize.iconLarge,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: ThemeTypography.bodySmall(
-                      context,
-                      summary.businessName,
-                      weight: FontWeight.w700,
-                      color: context.colorScheme.onSurface,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: ThemeSize.spacingM),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ThemeTypography.bodySmall(
-                          context,
-                          amountText,
-                          weight: FontWeight.w800,
-                          color: context.colorScheme.onSurface,
+                  Row(
+                    children: [
+                      if (checkbox != null) ...[
+                        checkbox,
+                        const SizedBox(width: 8),
+                      ],
+                      Container(
+                        padding: const ThemePadding.all10(),
+                        decoration: BoxDecoration(
+                          color: context.colorScheme.primaryContainer
+                              .withValues(alpha: 0.5),
+                          borderRadius: ThemeRadius.circular12,
                         ),
-                        const SizedBox(height: ThemeSize.spacingS),
-                        ThemeTypography.bodySmall(
+                        child: Icon(
+                          Icons.receipt_rounded,
+                          color: context.colorScheme.onSurface,
+                          size: ThemeSize.iconLarge,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: ThemeTypography.bodySmall(
                           context,
-                          dateText,
+                          summary.businessName,
+                          weight: FontWeight.w700,
                           color: context.colorScheme.onSurface,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: ThemeSize.spacingM),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ThemeTypography.bodySmall(
+                              context,
+                              amountText,
+                              weight: FontWeight.w800,
+                              color: context.colorScheme.onSurface,
+                            ),
+                            const SizedBox(height: ThemeSize.spacingS),
+                            ThemeTypography.bodySmall(
+                              context,
+                              dateText,
+                              color: context.colorScheme.onSurface,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
+                  ?guidance,
                 ],
               ),
             ),

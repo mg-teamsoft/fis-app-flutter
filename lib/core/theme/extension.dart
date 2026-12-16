@@ -1,6 +1,6 @@
 import 'package:fis_app_flutter/core/theme/color.dart';
 import 'package:fis_app_flutter/core/theme/text_style.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
   const AppThemeExtension({
@@ -112,8 +112,11 @@ final class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
       cardBackground: Color.lerp(cardBackground, other.cardBackground, t)!,
       divider: Color.lerp(divider, other.divider, t)!,
       shimmerBase: Color.lerp(shimmerBase, other.shimmerBase, t)!,
-      shimmerHighlight:
-          Color.lerp(shimmerHighlight, other.shimmerHighlight, t)!,
+      shimmerHighlight: Color.lerp(
+        shimmerHighlight,
+        other.shimmerHighlight,
+        t,
+      )!,
     );
   }
 }

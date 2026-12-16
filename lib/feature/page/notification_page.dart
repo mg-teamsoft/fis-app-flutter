@@ -23,6 +23,7 @@ class _PageNotificationState extends State<PageNotification>
   Widget build(BuildContext context) {
     return _NotificationView(
       handleNotificationTap: _handleNotificationTap,
+      handleNotificationRead: _handleNotificationRead,
       service: _notificationService,
       isLoading: _isLoading,
       isLoadingMore: _isLoadingMore,

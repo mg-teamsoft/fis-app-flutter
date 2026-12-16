@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DailyExpenseChart extends StatelessWidget {
   const DailyExpenseChart({
@@ -102,9 +102,10 @@ class DailyExpenseChart extends StatelessWidget {
                                       horizontal: 1,
                                     ),
                                     child: AnimatedContainer(
-                                      duration: MediaQuery.disableAnimationsOf(
-                                        context,
-                                      )
+                                      duration:
+                                          MediaQuery.disableAnimationsOf(
+                                            context,
+                                          )
                                           ? Duration.zero
                                           : const Duration(milliseconds: 180),
                                       height: math.max(
@@ -117,8 +118,8 @@ class DailyExpenseChart extends StatelessWidget {
                                             : active.withValues(alpha: 0.25),
                                         borderRadius:
                                             const BorderRadius.vertical(
-                                          top: Radius.circular(4),
-                                        ),
+                                              top: Radius.circular(4),
+                                            ),
                                       ),
                                     ),
                                   ),
@@ -142,15 +143,16 @@ class DailyExpenseChart extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: ticks.map((day) {
               final date = DateTime(month.year, month.month, day);
-              final isWeekend = date.weekday == DateTime.saturday ||
+              final isWeekend =
+                  date.weekday == DateTime.saturday ||
                   date.weekday == DateTime.sunday;
               return Text(
                 '$day',
                 semanticsLabel: DateFormat('d MMMM EEEE', 'tr_TR').format(date),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: isWeekend ? colors.error : colors.onSurfaceVariant,
-                      fontWeight: isWeekend ? FontWeight.w600 : FontWeight.w400,
-                    ),
+                  color: isWeekend ? colors.error : colors.onSurfaceVariant,
+                  fontWeight: isWeekend ? FontWeight.w600 : FontWeight.w400,
+                ),
               );
             }).toList(),
           ),

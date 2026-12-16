@@ -3,8 +3,8 @@ import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
 import 'package:fis_app_flutter/feature/page/notification_page.dart';
 import 'package:fis_app_flutter/model/notification_model.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   test('optional notification metadata survives mapping and read updates', () {
@@ -25,8 +25,9 @@ void main() {
     expect(NotificationModel.fromJson({'endDate': 'invalid'}).endDate, isNull);
   });
 
-  testWidgets('notification cards fit narrow screens and mark read once',
-      (tester) async {
+  testWidgets('notification cards fit narrow screens and mark read once', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -93,15 +94,22 @@ void main() {
     expect(find.text('Detayları Gör'), findsOneWidget);
     const detail = 'Tüm açıklamalar bu kartın içinde gösterilir.';
     expect(find.text(detail), findsNothing);
-    await tester.tap(find.text('Detayları Gör'));
-    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Detayları Gör'));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
     expect(find.text(detail), findsOneWidget);
     expect(find.text('Fiş yükleme iyileştirildi.'), findsOneWidget);
-    expect(reads, 0);
+    expect(reads, 1);
+    expect(find.byTooltip('Okundu'), findsWidgets);
     await tester.tap(find.text('Detayları Gizle'));
     await tester.pump();
     expect(find.text(detail), findsNothing);
     expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Detayları Gör'));
+    await tester.pumpAndSettle();
+    expect(reads, 1);
     await tester.runAsync(() async {
       await tester.tap(find.text('Yeni sürüm yayında'));
       await Future<void>.delayed(const Duration(milliseconds: 100));

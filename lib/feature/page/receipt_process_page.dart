@@ -9,10 +9,11 @@ import 'package:fis_app_flutter/app/services/s3_upload_service.dart';
 import 'package:fis_app_flutter/app/utils/checksum_utils.dart';
 import 'package:fis_app_flutter/app/utils/mime_utils.dart';
 import 'package:fis_app_flutter/core/crypto_sha.dart';
+import 'package:fis_app_flutter/model/document_disposition.dart';
 import 'package:fis_app_flutter/model/receipt_flow_models.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 part '../controller/receipt_proccess_controller.dart';

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:fis_app_flutter/app/import/theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class WidgetBottomBar extends StatelessWidget {
   const WidgetBottomBar({
@@ -95,7 +95,8 @@ class WidgetBottomBar extends StatelessWidget {
         : context.colorScheme.onSurface.withValues(alpha: 0.9);
     return Expanded(
       child: InkWell(
-        onTap: onPressed ??
+        onTap:
+            onPressed ??
             () {
               if (!isSelected) {
                 onTap(index);

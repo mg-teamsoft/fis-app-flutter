@@ -10,16 +10,12 @@ enum ErrorType {
 
 class ErrorFlag {
   ErrorFlag({
-    required ErrorType type,
-    required int code,
-    required String errorName,
-    required String message,
-    required String details,
-  })  : _type = type,
-        _code = code,
-        _errorName = errorName,
-        _message = message,
-        _details = details;
+    required this._type,
+    required this._code,
+    required this._errorName,
+    required this._message,
+    required this._details,
+  });
 
   final ErrorType _type;
   final int _code;

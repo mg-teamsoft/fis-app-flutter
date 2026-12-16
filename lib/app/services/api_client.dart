@@ -108,7 +108,10 @@ class ApiClient {
   Dio get dio => _dio;
 
   // ---- Token storage
-  final _storage = const FlutterSecureStorage();
+  // Preserve the previous no-reset policy and retain a migration backup on Android.
+  final _storage = const FlutterSecureStorage(
+    aOptions: AndroidOptions(resetOnError: false, migrateWithBackup: true),
+  );
   final sessionRevision = ValueNotifier<int>(0);
   String? _tokenCache;
   int? _expCache;

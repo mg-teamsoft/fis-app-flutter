@@ -1,7 +1,7 @@
 import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/providers/user_plan_provider.dart';
 import 'package:fis_app_flutter/app/services/auth_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 part '../controller/login_controller.dart';

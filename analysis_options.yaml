@@ -13,6 +13,13 @@ analyzer:
     - "**/build/**"
     - "test/.test_covarage.dart"
     - "assets/translations/**"
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
 
   errors:  
     missing_return: error
@@ -32,7 +39,6 @@ linter:
     prefer_const_constructors: true
     flutter_style_todos: false
     use_setters_to_change_properties: false
-    one_member_abstracts: false
     sort_pub_dependencies: false
     lines_longer_than_80_chars: false
     prefer_final_locals: true

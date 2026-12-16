@@ -29,6 +29,7 @@ Yeni dosyalar:
 - `test/bottom_bar_layout_test.dart`
 - `test/receipt_gallery_layout_test.dart`
 - `test/receipt_search_test.dart`
+- `test/receipt_missing_vat_test.dart`
 - Bu teslimat dokümanı.
 
 Güncellenen dosyalar:
@@ -182,10 +183,10 @@ Yeni paket yoktur. QuickScanConfig: automatic=true, workers=1 (üst sınır 2), 
 
 ## 19. Otomatik doğrulama
 
-Son tam paket doğrulaması (fiş arama ve hızlı tarama ekranı düzenlemeleri dahil):
+Son tam paket doğrulaması (KDV düzenleme, bilgi fişi eleme ve seçim yönlendirmesi dahil):
 
 - `flutter analyze --no-pub`: **No issues found**.
-- `flutter test --no-pub --reporter expanded`: **215 test başarılı** (mevcut regresyonlar dahil).
+- `flutter test --no-pub --reporter expanded`: **238 test başarılı** (mevcut regresyonlar dahil).
 - `git diff --check`: temiz.
 - `xcrun swiftc -frontend -parse ios/Runner/AppDelegate.swift`: başarılı; yalnız Swift sözdizimi kontrolüdür, native build değildir.
 
@@ -287,3 +288,48 @@ Sayaçlar başlık üstte ve sayı altta ortalanmış, belirgin çerçeveli kart
 
 
 5 Aralık 2026 düzenlemesi: Kartlar ve Fişi çek butonu ekranın altına hizalanır; kamera kalan alanı doldurur. Bilgi bölümünün yüksekliği içerikle sınırlanarak kamera önizlemesine daha fazla alan ayrılır; küçük ekranlarda bilgi bölümü kaydırılabilir. Beş üst kart ve koşullu alt kartların satır konumları, yeni başlıklar ve sıfır sayaçların gizlenmesi dahil 9 hızlı tarama widget testi başarılı. Dart analizi ve diff kontrolü temiz.
+
+
+## 16 Aralık 2026 — Eksik KDV oranını düzenleme
+
+STANDARD taramada `vatRows: []`, `transactionType.kdvRate: null` ve `vat_evidence_incomplete` dönen bir fişte KDV oranı seçimi görünmüyordu. Ortak KDV editörü artık detaylar boşken de oranı seçilmemiş bir satır ve alan uyarısı gösterir; yanıtın mevcut toplam KDV tutarı korunur. Son satır silindiğinde de boş oran seçimi görünür kalır. Boş satırdaki oranı kullanıcı seçer. KDV satırı ekleme butonu kaldırıldı; mevcut satırlar düzenlenebilir.
+
+Vision KDV uyarıları editörde gösterilir. Null oran düzenleme sırasında sıfıra çevrilmez; eksik, geçersiz veya %0 oranla pozitif KDV içeren satırlar kaydı/aktarımı engeller. Gerçek %0 ve sıfır tutar geçerlidir. Tek oran düzeltmesi, detay satırıyla birlikte eski `KDV (%)` alanını da günceller; Excel isteğinde üst seviye ve işlem türü oranları tutarlı kalır.
+
+Altı yeni regresyon testi, uyarı kodu olan/olmayan eksik oranı, null detay oranını, son satırın silinmesini, sıfır oran doğrulamasını, KDV düzenleme penceresindeki PATCH isteğini ve REVIEW_REQUIRED taramadan Excel isteğine kadar düzeltme akışını kapsar. 4.860,00 TL toplam ve 48,12 TL KDV örneğinde kullanıcı %1 seçtiğinde gönderilen oran ve tutar doğrulandı. Tam paket: **222 test başarılı**; analiz ve diff kontrolü temiz.
+
+
+## 16 Aralık 2026 — Bilgi fişlerinin terminal olarak elenmesi
+
+Belge sınıflandırmasının kaynağı backend’in açık `discarded: true` alanıdır. Görsel/metin veya yalnız `documentType` üzerinden tahmin yapılmaz. Ortak `DocumentDisposition` modeli kök, `job` ve `response` zarflarını okur. `done` / `DONE`, başarı, inceleme veya tekrar deneme alanlarıyla çelişse de eleme kararı önce uygulanır. Yeni alanları içermeyen eski yanıtların davranışı korunur.
+
+- Standart tarama sonuçlarında elenen belgenin görseli, nötr **Elendi** bilgisinin üstünde yakınlaştırılabilir olarak gösterilir; düzenleyici, seçim, onay diyaloğu veya yeniden deneme açılmaz. Diğer fişlerin düzenleme ve aktarımı devam eder. Başlatma yanıtında doğrudan elenen belge sonuç düzenleyicisine gönderilmez.
+- Mesaj için boş olmayan `discardMessage` kullanılır. Eksik/boşsa: **Bilgi fişi elendi. Dijital e-Fatura/e-Arşiv belgesini kullanın.**
+- Hızlı tarama kaydı `discarded` yerel durumuyla journal’a yazılır; neden, belge türü ve mesaj da saklanır. Polling/otomatik retry ve manuel retry durur; kota engeli, hata veya kontrol gerektiren fiş olarak sayılmaz. Uygulama kuyruğu yeniden oluşturulup diskten açıldığında eksik yerel görsel yeniden yükleme başlatmaz. Eski liste yanıtı terminal eleme kararını geri alamaz.
+- Elenen kaydın uygulamaya ait geçici görselleri mevcut sınırlı temizleme döngüsünde temizlenir; journal korunur. Galerideki kaynak fotoğrafa dokunulmaz. Receipt doğrulama isteği gerekmez. Diğer belgeler bağımsız işlenir.
+- `GET /api/job/:jobId` içindeki `job`, `GET /api/job/:jobId/receipt` kök alanları, `GET /api/job` içindeki `items` ve `POST /api/image/upload` içindeki `response` desteklenir. Senkron çoklu yüklemede `responses` öğeleri ayrı sınıflandırılır; bir bilgi fişi diğerlerinin sonucunu değiştirmez.
+- Elenen veri Receipt oluşturma/güncelleme ve Excel yazma servislerinde de engellenir. Frontend bu akışta kota azaltma isteği göndermez; backend’in kota muhasebesi bu değişikliğin kapsamı dışındadır.
+
+13 yeni regresyon testi yanıt zarflarını, çelişkili durumları, varsayılan mesajı, eski yanıtları, karışık senkron sonuçları, API yollarını, yazma isteklerinin engellenmesini, polling’in durmasını, gerçek disk journal’ından yeniden açılmayı, kaynak fotoğrafın korunmasını, liste uzlaştırmasını ve karışık sonuç ekranında yalnız geçerli fişin Excel’e aktarılmasını kapsar. Tam paket **235 test başarılı**; `flutter analyze --no-pub` ve `git diff --check` temiz. Canlı backend veya fiziksel cihaz testi yapılmadı.
+
+
+Aktarım sonrası yönlendirme: seçili geçerli fişler Excel’e yazıldıktan sonra sonuç ekranında yalnız elenen bilgi fişleri kalmışsa işlem tamamlanmış sayılır ve mevcut 3 saniyelik bildirim süresinin ardından ana sayfaya dönülür. Bilgi fişleri Excel’e yazılmaz; başarısız veya henüz işlenmemiş normal fişler bu tamamlanma koşulunu sağlamaz. Karışık sonuç ekranı testi ana sayfaya dönüşü ve yalnız tek geçerli fiş için yazma isteği gönderildiğini doğrular.
+
+
+## 16 Aralık 2026 — Seçilemeyen fişlerde düzeltme yönlendirmesi
+
+Seçim modunda seçilemeyen fişlerin kartında neden açıklaması gösterilir. Düzenlenebilir doğrulama/inceleme hatalarında **Düzelt** bağlantısı bulunur; backend hata kodu mevcutsa KDV veya tarih gibi bilinen sorun Türkçe açıklanır. Pasif seçim kutusuna, açıklamaya veya Düzelt bağlantısına dokunmak mevcut fiş düzenleme penceresini açar. Kaydetme sonrası liste backend’den yenilenir; seçim modu açık kalır. Fişin seçilebilirliği yalnız güncel backend yanıtıyla açılır. Tüm aktarılabilirleri seç işlemi, düzeltme öncesinde bu fişleri kapsam dışı tutar.
+
+Aktarılmış, aktarımı süren veya sonucu belirsiz fişlerde düzenleme yoluyla aktarım engelinin kalkacağı söylenmez; durum açıklaması ve **Detayları gör** bağlantısı gösterilir. Salt okunur müşteri kapsamına düzenleme eklenmez.
+
+Üç yeni widget testi Düzelt bağlantısı, pasif kutu ve açıklama üzerinden aynı düzenleme akışını; kaydetme/PATCH, seçim modunun korunması, güncel uygunluk ve tümünü seç kapsamını doğrular. Dar ekran da kapsanır.
+
+
+## 16 Aralık 2026 — Hızlı taramada sabit tek satır sayaçlar
+
+Kamera alanının durum değişikliklerinde küçülmemesi için sayaçlar sabit beş kart halinde tek satıra alındı: **Çekilen**, **İşleniyor**, **Excel’e Aktarıldı**, **Hata**, **Kontrol Gerekli**. Hata/Kontrol Gerekli sıfır olduğunda da görünür; ikinci satır eklenmez. Hazırlanıyor ve Yükleme bekliyor kartları kaldırıldı, bu aşamalar İşleniyor sayısına dahil edildi. Elenen bilgi fişleri yeni bir kart oluşturmaz; kendi bilgilendirme mesajları korunur.
+
+Kart arka planları sırasıyla mavi-gri, mavi, yeşil, kırmızı ve amber tonlarında; yazı/çerçeve renkleri açık ve koyu temalara göre ayarlanır. Mevcut dar/geniş ekran ve büyük yazı widget testleri yeni sırayı, birleşik sayıları, sıfır durumunda aynı yüksekliği ve ayrı arka plan renklerini kapsayacak şekilde güncellendi.
+
+
+Kart renkleri daha belirgin dolgu tonlarına güncellendi: açık temada 700, koyu temada 800 tonları kullanılır. Başlık ve sayılar beyaz; sarı/amber kontrol kartında kontrast için koyu renktedir.

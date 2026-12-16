@@ -1,1 +1,1 @@
-enum StatusType { done, error, failed, processing }
+enum StatusType { done, error, failed, processing, discarded }

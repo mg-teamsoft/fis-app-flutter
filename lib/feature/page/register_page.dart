@@ -3,7 +3,7 @@ import 'package:fis_app_flutter/app/services/auth_service.dart';
 import 'package:fis_app_flutter/app/services/plan_service.dart';
 import 'package:fis_app_flutter/core/enter_app.dart';
 import 'package:fis_app_flutter/model/plan_option.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 part '../controller/register_controller.dart';
 part '../view/register_view.dart';

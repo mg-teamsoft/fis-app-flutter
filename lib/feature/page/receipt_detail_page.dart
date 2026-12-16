@@ -4,8 +4,8 @@ import 'package:fis_app_flutter/app/services/receipt_api_service.dart';
 import 'package:fis_app_flutter/feature/model/receipt_detail_model.dart';
 import 'package:fis_app_flutter/feature/widget/receipt_edit_dialog.dart';
 import 'package:fis_app_flutter/feature/widget/receipt_status_badges.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 part '../controller/receipt_detail_controller.dart';
 part '../view/receipt_detail_view.dart';

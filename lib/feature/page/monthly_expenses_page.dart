@@ -2,8 +2,8 @@ import 'package:fis_app_flutter/app/services/receipt_api_service.dart';
 import 'package:fis_app_flutter/feature/model/monthly_expenses.dart';
 import 'package:fis_app_flutter/feature/model/receipt_model.dart';
 import 'package:fis_app_flutter/feature/widget/home/daily_expense_chart.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PageMonthlyExpenses extends StatefulWidget {
   const PageMonthlyExpenses({
@@ -30,15 +30,16 @@ class _PageMonthlyExpensesState extends State<PageMonthlyExpenses> {
     final now = DateTime.now();
     _selectedDay =
         widget.month.year == now.year && widget.month.month == now.month
-            ? now.day
-            : 1;
+        ? now.day
+        : 1;
     _future = _load();
   }
 
   Future<MonthlyExpenses> _load() async {
     final month = DateTime(widget.month.year, widget.month.month);
-    final receipts = await (widget.loadReceipts?.call(month) ??
-        ReceiptApiService().listReceipts(month: month));
+    final receipts =
+        await (widget.loadReceipts?.call(month) ??
+            ReceiptApiService().listReceipts(month: month));
     return MonthlyExpenses(month, receipts);
   }
 
@@ -92,8 +93,11 @@ class _PageMonthlyExpensesState extends State<PageMonthlyExpenses> {
   Widget _buildExpenses(MonthlyExpenses expenses) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final date =
-        DateTime(expenses.month.year, expenses.month.month, _selectedDay);
+    final date = DateTime(
+      expenses.month.year,
+      expenses.month.month,
+      _selectedDay,
+    );
     final receipts = expenses.days[_selectedDay - 1];
     return RefreshIndicator(
       onRefresh: _reload,
@@ -111,8 +115,9 @@ class _PageMonthlyExpensesState extends State<PageMonthlyExpenses> {
             _money.format(expenses.total),
             key: const ValueKey('monthly-expense-total'),
             textAlign: TextAlign.center,
-            style:
-                textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w800),
+            style: textTheme.headlineLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const Text('Bu ayki toplam harcama', textAlign: TextAlign.center),
           if (expenses.totalVat != null) ...[

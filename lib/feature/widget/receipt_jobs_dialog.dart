@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:fis_app_flutter/app/services/quick_scan_queue.dart';
 import 'package:fis_app_flutter/feature/page/quick_scan_page.dart';
 import 'package:fis_app_flutter/model/quick_scan.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Delivery records, backend jobs and financial receipts stay distinct.
@@ -82,8 +82,10 @@ class _ReceiptJobsDialogState extends State<ReceiptJobsDialog> {
     final queue = context.watch<QuickScanQueue>();
     // A job belongs to its one local record; once a real Receipt exists its
     // financial status is shown in Fişler, rather than another placeholder row.
-    final linkedIds =
-        queue.records.map((s) => s.backendJobId).whereType<String>().toSet();
+    final linkedIds = queue.records
+        .map((s) => s.backendJobId)
+        .whereType<String>()
+        .toSet();
     final linkedClients = queue.records.map((s) => s.clientScanId).toSet();
     final visibleJobIds = <String>{};
     final local = queue.records
@@ -131,7 +133,9 @@ class _ReceiptJobsDialogState extends State<ReceiptJobsDialog> {
                       subtitle: Text(
                         [
                           '${scan.createdAt.day}.${scan.createdAt.month} ${scan.createdAt.hour.toString().padLeft(2, '0')}:${scan.createdAt.minute.toString().padLeft(2, '0')}',
-                          if (scan.errorMessage != null) scan.errorMessage!,
+                          if (scan.discarded) scan.discardMessage,
+                          if (!scan.discarded && scan.errorMessage != null)
+                            scan.errorMessage!,
                           if (scan.job?.errorMessage != null)
                             scan.job!.errorMessage!,
                           if (scan.currentStage == 'SUBMITTING_JOB' &&
@@ -143,12 +147,13 @@ class _ReceiptJobsDialogState extends State<ReceiptJobsDialog> {
                     Wrap(
                       spacing: 4,
                       children: [
-                        if (!scan.cleaned)
+                        if (!scan.discarded && !scan.cleaned)
                           TextButton(
                             onPressed: () => _inspect(scan),
                             child: const Text('Görseli incele'),
                           ),
-                        if (!scan.delivered &&
+                        if (!scan.discarded &&
+                            !scan.delivered &&
                             scan.status == LocalScanStatus.failed &&
                             scan.canRetryDelivery)
                           TextButton(
@@ -156,24 +161,25 @@ class _ReceiptJobsDialogState extends State<ReceiptJobsDialog> {
                                 _action(() => queue.retryLocal(scan)),
                             child: const Text('Teslimi tekrar dene'),
                           ),
-                        if (scan.status == LocalScanStatus.reviewRequired ||
-                            scan.errorCode == 'LOCAL_FILE_MISSING' ||
-                            (scan.job?.review ?? false))
+                        if (!scan.discarded &&
+                            (scan.status == LocalScanStatus.reviewRequired ||
+                                scan.errorCode == 'LOCAL_FILE_MISSING' ||
+                                (scan.job?.review ?? false)))
                           TextButton(
                             onPressed: () async {
-                              final gallery =
-                                  await Navigator.of(context).push<bool>(
-                                MaterialPageRoute(
-                                  builder: (_) => const QuickScanPage(),
-                                ),
-                              );
+                              final gallery = await Navigator.of(context)
+                                  .push<bool>(
+                                    MaterialPageRoute(
+                                      builder: (_) => const QuickScanPage(),
+                                    ),
+                                  );
                               if (context.mounted && (gallery ?? false)) {
                                 Navigator.pop(context);
                               }
                             },
                             child: const Text('Yeniden çek'),
                           ),
-                        if (scan.needsAccountCorrection)
+                        if (!scan.discarded && scan.needsAccountCorrection)
                           TextButton(
                             onPressed: () => _action(
                               () => queue.retryLocal(
@@ -200,8 +206,11 @@ class _ReceiptJobsDialogState extends State<ReceiptJobsDialog> {
               ListTile(
                 leading: const Icon(Icons.cloud_outlined),
                 title: Text(job.label),
-                subtitle:
-                    job.errorMessage == null ? null : Text(job.errorMessage!),
+                subtitle: job.discarded
+                    ? Text(job.discardMessage)
+                    : job.errorMessage == null
+                    ? null
+                    : Text(job.errorMessage!),
                 trailing: job.canRetry
                     ? IconButton(
                         tooltip: 'Backend işlemini tekrar dene',

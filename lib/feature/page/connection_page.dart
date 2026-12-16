@@ -4,14 +4,16 @@ import 'package:fis_app_flutter/app/config/contact_permission.dart'
     show ContactPermission;
 import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/connections_service.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:material_ui/material_ui.dart';
 
 part '../controller/connection_controller.dart';
 part '../view/connection_view.dart';
 part '../widget/connection/cnn_class.dart';
 part '../widget/connection/cnn_contact_card.dart';
 part '../widget/connection/cnn_contacts_section.dart';
+part '../widget/connection/cnn_customer_class.dart';
+part '../widget/connection/cnn_customers_section.dart';
 part '../widget/connection/cnn_featured_stats.dart';
 part '../widget/connection/cnn_invite_card.dart';
 part '../widget/connection/cnn_invite_meta_item.dart';
@@ -21,8 +23,6 @@ part '../widget/connection/cnn_invite_summary_card.dart';
 part '../widget/connection/cnn_invite_table_section.dart';
 part '../widget/connection/cnn_pending_invites_section.dart';
 part '../widget/connection/cnn_permission_chip.dart';
-part '../widget/connection/cnn_customer_class.dart';
-part '../widget/connection/cnn_customers_section.dart';
 
 class PageConnections extends StatefulWidget {
   const PageConnections({super.key, this.initialTabIndex});

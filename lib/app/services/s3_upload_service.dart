@@ -19,9 +19,7 @@ class S3InitResponse {
 }
 
 class S3UploadService {
-  S3UploadService({Dio? dio, Dio? uploadDio})
-      : _dio = dio ?? ApiClient().dio,
-        _uploadDio = uploadDio;
+  S3UploadService({Dio? dio, this._uploadDio}) : _dio = dio ?? ApiClient().dio;
   static const int maxImageBytes = 7 * 1024 * 1024;
 
   final Dio _dio;
@@ -106,10 +104,12 @@ class S3UploadService {
     Map<String, String> headers,
   ) {
     final query = Uri.parse(presignedUrl).queryParameters.map(
-          (key, value) => MapEntry(key.toLowerCase(), value),
-        );
-    final signed =
-        (query['x-amz-signedheaders'] ?? '').toLowerCase().split(';').toSet();
+      (key, value) => MapEntry(key.toLowerCase(), value),
+    );
+    final signed = (query['x-amz-signedheaders'] ?? '')
+        .toLowerCase()
+        .split(';')
+        .toSet();
     final result = Map<String, String>.of(headers);
     for (final header in headers.entries) {
       final name = header.key.toLowerCase();
@@ -133,7 +133,8 @@ class S3UploadService {
     required Map<String, String> headers,
     CancelToken? cancelToken,
   }) async {
-    final dio = _uploadDio ??
+    final dio =
+        _uploadDio ??
         Dio(
           BaseOptions(
             connectTimeout: Duration(milliseconds: ApiConfig.connectTimeoutMs),
@@ -177,9 +178,9 @@ class S3UploadService {
       '/api/file/confirm',
       data: {
         'key': key,
-        if (size != null) 'size': size,
-        if (mime != null) 'mime': mime,
-        if (sha256 != null) 'sha256': sha256,
+        'size': ?size,
+        'mime': ?mime,
+        'sha256': ?sha256,
       },
     );
   }

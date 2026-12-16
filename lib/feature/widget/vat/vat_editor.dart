@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fis_app_flutter/app/services/receipt_api_service.dart';
 import 'package:fis_app_flutter/model/vat_detail.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class VatEditor extends StatefulWidget {
   const VatEditor({
@@ -37,9 +37,15 @@ class _VatEditorState extends State<VatEditor> {
         .map((row) => VatDetail.number(row['vatRate']))
         .whereType<double>()
         .toSet();
+    if (_rows.isEmpty) _rows.add(_emptyRow());
     _keys.addAll(_rows.map((_) => Object()));
     unawaited(_load());
   }
+
+  Map<String, dynamic> _emptyRow() => {
+    'vatRate': null,
+    'vatAmount': widget.total,
+  };
 
   Future<void> _load() async {
     try {
@@ -61,35 +67,44 @@ class _VatEditorState extends State<VatEditor> {
     }
   }
 
+  String? _rateError(dynamic value) {
+    final rate = VatDetail.number(value);
+    if (rate == null || !rate.isFinite || rate < 0 || rate > 100) {
+      return 'KDV oranı seçin.';
+    }
+    return null;
+  }
+
   void _emit() => widget.onChanged(
-        _rows.map(Map<String, dynamic>.from).toList(),
-      );
+    _rows.map(Map<String, dynamic>.from).toList(),
+  );
 
   @override
   Widget build(BuildContext context) {
     final selected = _rows.map((r) => VatDetail.number(r['vatRate'])).toSet();
-    final available = {..._rates, ..._originalRates}
-        .where((r) => !selected.contains(r))
-        .toList();
     final sum = _rows.fold<double>(
       0,
       (sum, row) => sum + (VatDetail.number(row['vatAmount']) ?? 0),
     );
+    final rowErrors = VatDetail.errors(_rows);
+    final reviewMessage = rowErrors.isNotEmpty
+        ? rowErrors.first
+        : widget.reviewMessage;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          widget.reviewMessage == null ? 'KDV detayları' : '⚠️ KDV detayları',
+          reviewMessage == null ? 'KDV detayları' : '⚠️ KDV detayları',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: widget.reviewMessage == null
+            color: reviewMessage == null
                 ? null
                 : Theme.of(context).colorScheme.error,
           ),
         ),
-        if (widget.reviewMessage != null)
+        if (reviewMessage != null)
           Text(
-            widget.reviewMessage!,
+            reviewMessage,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         if (_loading) const LinearProgressIndicator(),
@@ -102,28 +117,34 @@ class _VatEditorState extends State<VatEditor> {
             children: [
               Expanded(
                 child: DropdownButtonFormField<double>(
+                  isExpanded: true,
                   initialValue: VatDetail.number(_rows[i]['vatRate']),
-                  decoration: const InputDecoration(labelText: 'KDV oranı'),
-                  items: ({
-                    ..._rates,
-                    ..._originalRates,
-                    ...selected.whereType<double>(),
-                  }.toList()
-                        ..sort())
-                      .where(
-                        (rate) =>
-                            !selected.contains(rate) ||
-                            rate == VatDetail.number(_rows[i]['vatRate']),
-                      )
-                      .map(
-                        (rate) => DropdownMenuItem(
-                          value: rate,
-                          child: Text(
-                            '%${rate.toString().replaceFirst(RegExp(r"\.0$"), "")}',
-                          ),
-                        ),
-                      )
-                      .toList(),
+                  decoration: InputDecoration(
+                    labelText: 'KDV oranı',
+                    hintText: 'Oran seçin',
+                    errorText: _rateError(_rows[i]['vatRate']),
+                    errorMaxLines: 3,
+                  ),
+                  items:
+                      ({
+                            ..._rates,
+                            ..._originalRates,
+                            ...selected.whereType<double>(),
+                          }.toList()..sort())
+                          .where(
+                            (rate) =>
+                                !selected.contains(rate) ||
+                                rate == VatDetail.number(_rows[i]['vatRate']),
+                          )
+                          .map(
+                            (rate) => DropdownMenuItem(
+                              value: rate,
+                              child: Text(
+                                '%${rate.toString().replaceFirst(RegExp(r"\.0$"), "")}',
+                              ),
+                            ),
+                          )
+                          .toList(),
                   onChanged: (rate) {
                     setState(() {
                       _rows[i]['vatRate'] = rate;
@@ -140,8 +161,9 @@ class _VatEditorState extends State<VatEditor> {
                     decimal: true,
                     signed: true,
                   ),
-                  decoration:
-                      const InputDecoration(labelText: 'KDV tutarı (TL)'),
+                  decoration: const InputDecoration(
+                    labelText: 'KDV tutarı (TL)',
+                  ),
                   autovalidateMode: AutovalidateMode.always,
                   validator: (value) {
                     final amount = VatDetail.number(value);
@@ -164,25 +186,16 @@ class _VatEditorState extends State<VatEditor> {
                   setState(() {
                     _rows.removeAt(i);
                     _keys.removeAt(i);
+                    if (_rows.isEmpty) {
+                      _rows.add(_emptyRow());
+                      _keys.add(Object());
+                    }
                   });
                   _emit();
                 },
               ),
             ],
           ),
-        TextButton.icon(
-          onPressed: available.isEmpty
-              ? null
-              : () {
-                  setState(() {
-                    _rows.add({'vatRate': available.first, 'vatAmount': 0.0});
-                    _keys.add(Object());
-                  });
-                  _emit();
-                },
-          icon: const Icon(Icons.add),
-          label: const Text('KDV satırı ekle'),
-        ),
         if (_rows.isNotEmpty)
           Text('Detay toplamı: ${sum.toStringAsFixed(2)} TL'),
         if (_rows.isNotEmpty && (widget.total - sum).abs() >= 0.005)

@@ -1,5 +1,5 @@
 import 'package:fis_app_flutter/core/theme/color.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class ThemeColorScheme {
   ThemeColorScheme._();

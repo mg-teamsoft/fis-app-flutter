@@ -18,7 +18,7 @@ FIS App is a Flutter client for capturing receipt images, uploading them to the 
 - `lib/config/` – Build-time configuration (API base URL, environment labels, feature flags).
 
 ## Prerequisites
-- Flutter SDK 3.24+ (Dart 3.6 is required by `sdk: ^3.6.2`).
+- Flutter SDK 3.50.3+ with Dart 3.13+ (Material UI package migration).
 - Xcode / Android Studio command-line tools for iOS & Android builds.
 - A running backend that exposes the `/auth`, `/file`, `/upload`, `/job`, and `/excel` routes referenced in `lib/services/`.
 
@@ -27,6 +27,14 @@ Verify your Flutter installation:
 ```bash
 flutter --version
 ```
+
+Material widgets use the official `material_ui` package. Local development and the iOS release workflow use Flutter 3.50.3; older SDKs such as 3.35.1 do not support this migration. Localization delegates come from `GlobalMaterialLocalizations.delegates` in `material_ui`.
+
+Android uses Gradle 9.5.0, AGP 9.3.1, Kotlin 2.4.20 and Java 17 bytecode. The Groovy `.gradle` files are the single Android build configuration. `android.builtInKotlin=false` and `android.newDsl=false` retain compatibility with existing camera, image compression and preferences plugins until they migrate to built-in Kotlin. Android NDK 28.2.13676358 must be installed through the SDK manager.
+
+iOS uses `FlutterSceneDelegate` through the scene manifests in `Info.plist`, `Info-Dev.plist` and `Info-Prod.plist`. Plugins and the `fis_app/receipt_crop` channel are registered in `didInitializeImplicitFlutterEngine`, after the implicit Flutter engine is ready. Keep this registration out of `didFinishLaunchingWithOptions` when extending native startup.
+
+Swift Package Manager is enabled per project in `pubspec.yaml`. The Apple permission implementation is constrained to 9.7+ so SPM discovers the configured Info.plist correctly. All current iOS plugins provide `Package.swift`; iOS uses Swift Package Manager without CocoaPods integration. CI prepares the Flutter release configuration before inspecting Xcode settings so the generated local Swift package exists after `flutter clean`. Secure storage stays on 10.x to support migration from 9.x; Android keeps `resetOnError: false` and enables `migrateWithBackup`. Test an upgrade from an installed 9.x build on real devices before release. CI points `PERMISSION_HANDLER_INFO_PLIST` at `Info-Prod.plist`; for a local build you can set it to the matching plist, for example `PERMISSION_HANDLER_INFO_PLIST="$PWD/ios/Runner/Info-Dev.plist" flutter build ios --simulator --debug`. Direct Xcode.app builds require passing this variable to Xcode as described in the permission plugin documentation.
 
 ## Setup
 1. Install dependencies:

@@ -14,9 +14,9 @@ import 'package:fis_app_flutter/app/services/receipt_image_service.dart';
 import 'package:fis_app_flutter/app/services/user_service.dart';
 import 'package:fis_app_flutter/model/quick_scan.dart';
 import 'package:fis_app_flutter/model/receipt_status.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 class QuickScanConfig {
   const QuickScanConfig({
@@ -74,14 +74,15 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
   bool get canCapture =>
       ready &&
       !_capturing &&
-      _records.where((s) => !s.delivered).length < config.capacity;
+      _records.where((s) => !s.delivered && !s.discarded).length <
+          config.capacity;
   Set<String> get automaticReceiptIds => {
-        for (final job in [
-          ...jobs,
-          ..._records.map((s) => s.job).whereType<QuickJob>(),
-        ])
-          if (job.autoExportActive && job.receiptId != null) job.receiptId!,
-      };
+    for (final job in [
+      ...jobs,
+      ..._records.map((s) => s.job).whereType<QuickJob>(),
+    ])
+      if (job.autoExportActive && job.receiptId != null) job.receiptId!,
+  };
 
   void observe() {
     if (_observing) return;
@@ -135,8 +136,9 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
       if (!_disposed && revision == ApiClient().sessionRevision.value) {
         if (ready) detach();
         message = initializationFailureMessage(stage, error);
-        final profileStatus =
-            error is UserProfileLoadException ? error.statusCode : null;
+        final profileStatus = error is UserProfileLoadException
+            ? error.statusCode
+            : null;
         final details =
             'quick_scan.init_failed stage=$stage type=${error.runtimeType} http=${profileStatus ?? "-"}';
         developer.log(details, name: 'quick_scan');
@@ -154,8 +156,9 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
       return 'Tarama dosyaları için uygulama depolama alanına erişilemiyor. Boş alanı kontrol edin. [LOCAL_STORAGE]';
     }
     if (stage == 'USER_PROFILE') {
-      final status =
-          error is UserProfileLoadException ? error.statusCode : null;
+      final status = error is UserProfileLoadException
+          ? error.statusCode
+          : null;
       return 'Tarama için kullanıcı kimliği doğrulanamadı. ${status == null ? "Bağlantınızı ve hesap bilgilerinizi kontrol edin." : "Kullanıcı API yanıtı: HTTP $status."} [USER_PROFILE]';
     }
     if (error is PlatformException ||
@@ -193,6 +196,10 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
     for (final scan in loaded) {
       // An accepted backend job can be reconciled even if its local image is
       // missing. Undelivered scans require the original checkpoint.
+      if (scan.discarded) {
+        await _recordJob(scan, scan.job, store);
+        continue;
+      }
       if (!scan.delivered &&
           !scan.uploadConfirmed &&
           !await File(scan.originalImagePath).exists()) {
@@ -203,8 +210,9 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
         await store.save(scan);
       }
     }
-    for (final scan in loaded
-        .where((s) => s.runnable && s.attemptCount >= config.maxAttempts)) {
+    for (final scan in loaded.where(
+      (s) => s.runnable && s.attemptCount >= config.maxAttempts,
+    )) {
       scan
         ..status = LocalScanStatus.failed
         ..canRetryDelivery = true
@@ -338,14 +346,16 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
       _idle = null;
       if (schedule && config.automatic && ready && _foreground) {
         final deliveries = _records.where((s) => s.runnable).toList();
-        final tracking = _records.any(
+        final tracking =
+            _records.any(
               (s) =>
+                  (s.discarded && !s.cleaned) ||
                   s.delivered &&
-                  (s.job?.terminal != true ||
-                      (!s.cleaned &&
-                          s.receiptId != null &&
-                          s.job?.receiptStatus.processingStatus ==
-                              'COMPLETED')),
+                      (s.job?.terminal != true ||
+                          (!s.cleaned &&
+                              s.receiptId != null &&
+                              s.job?.receiptStatus.processingStatus ==
+                                  'COMPLETED')),
             ) ||
             _remote.values.any((j) => !j.terminal);
         if (deliveries.isNotEmpty || tracking) {
@@ -432,8 +442,9 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
         ..nextRetryAt = null;
       if (!scan.uploadConfirmed) {
         await _checkpoint(scan, store, LocalScanStatus.uploading, 'UPLOADING');
-        final key =
-            await gateway.upload(scan, scan.processedImagePath!, (key) async {
+        final key = await gateway.upload(scan, scan.processedImagePath!, (
+          key,
+        ) async {
           scan.imageKey = key;
           await store.save(scan);
         });
@@ -450,17 +461,15 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
         'SUBMITTING_JOB',
       );
       final job = await gateway.submit(scan);
-      scan
-        ..backendJobId = job.id
-        ..job = job;
-      await _checkpoint(scan, store, LocalScanStatus.submitted, 'SUBMITTED');
+      await _recordJob(scan, job, store);
     } on Exception catch (error) {
       // Cancelled work resumes from its last durable phase, under the same user.
       if (epoch != _epoch) return;
       if (error is DioException && error.type == DioExceptionType.cancel) {
         return;
       }
-      final networkLost = error is DioException &&
+      final networkLost =
+          error is DioException &&
           (error.type == DioExceptionType.connectionError ||
               error.error is SocketException);
       if (networkLost && !await gateway.online()) {
@@ -479,16 +488,18 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
           ? (error.response!.data as Map)['code']?.toString()
           : null;
       final status = error is DioException ? error.response?.statusCode : null;
-      final s3Upload = error is DioException &&
+      final s3Upload =
+          error is DioException &&
           error.requestOptions.extra['quickScanStage'] == 'S3_PUT';
-      scan.errorCode = code ??
+      scan.errorCode =
+          code ??
           (error is FormatException
               ? error.message
               : (s3Upload && status == 403
-                  ? 'S3_UPLOAD_REJECTED'
-                  : status == 401 || status == 403
-                      ? 'ACCOUNT_BLOCKED'
-                      : 'LOCAL_DELIVERY_FAILED'));
+                    ? 'S3_UPLOAD_REJECTED'
+                    : status == 401 || status == 403
+                    ? 'ACCOUNT_BLOCKED'
+                    : 'LOCAL_DELIVERY_FAILED'));
       const permanentCodes = [
         'QUOTA_EXHAUSTED',
         'QUOTA_PENDING',
@@ -496,7 +507,8 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
         'EXTRACTION_WARNING',
         'EXPORT_OUTCOME_UNKNOWN',
       ];
-      final transient = error is ExpiredScanUpload ||
+      final transient =
+          error is ExpiredScanUpload ||
           (!permanentCodes.contains(code) &&
               error is DioException &&
               (status == null ||
@@ -509,10 +521,10 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
             ? error.response?.headers.value('retry-after')
             : null;
         scan
-          ..nextRetryAt =
-              DateTime.now().add(retryDelay(scan.attemptCount, retryAfter))
-          ..errorMessage =
-              'Geçici bağlantı hatası. Aynı tarama kimliğiyle tekrar denenecek.';
+          ..nextRetryAt = DateTime.now().add(
+            retryDelay(scan.attemptCount, retryAfter),
+          )
+          ..errorMessage = 'Geçici bağlantı hatası. Aynı tarama kimliğiyle tekrar denenecek.';
         await _checkpoint(
           scan,
           store,
@@ -520,20 +532,21 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
           scan.currentStage,
         );
       } else {
-        final imageError = scan.currentStage == 'PREPARING_IMAGE' ||
+        final imageError =
+            scan.currentStage == 'PREPARING_IMAGE' ||
             scan.errorCode == 'LOCAL_FILE_MISSING' ||
             scan.errorCode == 'PREPARED_IMAGE_MISSING';
         scan.errorMessage = imageError
             ? 'Görsel hazırlanamadı veya okunamıyor. Orijinali inceleyin ya da yeniden çekin.'
             : (s3Upload && status == 403
-                ? 'Fotoğraf bulut depolama tarafından reddedildi. İşlemler bölümünden yükleme durumunu kontrol edin.'
-                : status == 401 || status == 403
-                    ? 'Oturum, e-posta doğrulaması veya kota engeli. Hesabınızı kontrol edin.'
-                    : status == 409
-                        ? 'Tarama kimliği çakışması. Durum doğrulanmadan yeniden göndermeyin.'
-                        : transient
-                            ? 'Teslim sonucu doğrulanamadı. Aynı kimlikle tekrar deneyebilirsiniz.'
-                            : receiptErrorMessage(code));
+                  ? 'Fotoğraf bulut depolama tarafından reddedildi. İşlemler bölümünden yükleme durumunu kontrol edin.'
+                  : status == 401 || status == 403
+                  ? 'Oturum, e-posta doğrulaması veya kota engeli. Hesabınızı kontrol edin.'
+                  : status == 409
+                  ? 'Tarama kimliği çakışması. Durum doğrulanmadan yeniden göndermeyin.'
+                  : transient
+                  ? 'Teslim sonucu doğrulanamadı. Aynı kimlikle tekrar deneyebilirsiniz.'
+                  : receiptErrorMessage(code));
         await _checkpoint(
           scan,
           store,
@@ -563,7 +576,8 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
         ? Duration(seconds: seconds)
         : date?.difference(current) ?? Duration.zero;
     final backoff = Duration(
-      milliseconds: min(300000, 2000 * (1 << attempt.clamp(0, 8))) +
+      milliseconds:
+          min(300000, 2000 * (1 << attempt.clamp(0, 8))) +
           (jitterMs ?? Random().nextInt(1001)),
     );
     return provider > backoff ? provider : backoff;
@@ -577,6 +591,40 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // Persist the terminal decision before cleanup; the journal prevents re-upload.
+  Future<void> _recordJob(
+    LocalScan scan,
+    QuickJob? incoming,
+    QuickScanStore store,
+  ) async {
+    final job = scan.discarded && incoming?.discarded != true
+        ? QuickJob({
+            ...?incoming?.data,
+            ...?scan.job?.data,
+            'discarded': true,
+          })
+        : incoming;
+    if (job != null) {
+      scan.job = job;
+      if (job.id.isNotEmpty) scan.backendJobId = job.id;
+    }
+    if (scan.discarded) {
+      scan
+        ..status = LocalScanStatus.discarded
+        ..currentStage = 'DISCARDED'
+        ..canRetryDelivery = false
+        ..nextRetryAt = null
+        ..errorCode = null
+        ..errorMessage = null;
+    } else {
+      scan
+        ..status = LocalScanStatus.submitted
+        ..currentStage = 'SUBMITTED';
+    }
+    scan.updatedAt = DateTime.now();
+    await store.save(scan);
+  }
+
   Future<void> _poll(
     QuickScanStore store,
     QuickScanGateway gateway,
@@ -588,14 +636,16 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
     };
     final active = <String>{
       for (final scan in _records)
-        if (scan.delivered && scan.job?.terminal != true) scan.backendJobId!,
+        if (!scan.discarded && scan.delivered && scan.job?.terminal != true)
+          scan.backendJobId!,
       for (final job in _remote.values)
-        if (!job.terminal) job.id,
+        if (!job.terminal && localByJob[job.id]?.discarded != true) job.id,
     }.toList();
     final count = min(12, active.length);
     _nextPoll = DateTime.now().add(
       Duration(
-        milliseconds: max(config.pollInterval.inMilliseconds, count * 1200) +
+        milliseconds:
+            max(config.pollInterval.inMilliseconds, count * 1200) +
             Random().nextInt(500),
       ),
     );
@@ -608,10 +658,8 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
         _remote[job.id] = job;
         final scan = localByJob[id];
         if (scan != null) {
-          scan
-            ..job = job
-            ..updatedAt = DateTime.now();
-          await store.save(scan);
+          await _recordJob(scan, job, store);
+          if (scan.discarded) _remote[id] = scan.job!;
         }
       } on DioException catch (error) {
         final retryAfter = error.response?.headers.value('retry-after');
@@ -621,21 +669,22 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
     }
-    // Terminal jobs are never polled again. Cleanup verifies the Receipt
-    // separately, bounded to one per tick; retry after a failed read is safe.
+    // Terminal jobs are never polled again. Discards need no Receipt read.
+    // Other cleanup verifies the Receipt, bounded to one per tick.
     final cleanup = _records
         .where(
           (s) =>
-              (s.job?.terminal ?? false) &&
-              s.receiptId != null &&
               !s.cleaned &&
-              s.job?.receiptStatus.processingStatus == 'COMPLETED',
+              (s.discarded ||
+                  (s.job?.terminal ?? false) &&
+                      s.receiptId != null &&
+                      s.job?.receiptStatus.processingStatus == 'COMPLETED'),
         )
         .take(1)
         .toList();
     for (final scan in cleanup) {
       if (epoch != _epoch || !_foreground) return;
-      if (await gateway.receiptConfirmed(scan.receiptId!)) {
+      if (scan.discarded || await gateway.receiptConfirmed(scan.receiptId!)) {
         await store.deleteImages(scan);
         scan.cleaned = true;
         await store.save(scan);
@@ -654,7 +703,7 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
     final epoch = _epoch;
     try {
       final found = <String, QuickJob>{};
-      for (var page = 1;; page++) {
+      for (var page = 1; ; page++) {
         if (!_foreground || epoch != _epoch) return;
         final batch = await gateway.listJobs(page);
         if (epoch != _epoch) return;
@@ -673,23 +722,23 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
       for (final scan in _records) {
         final job = found[scan.backendJobId] ?? byClient[scan.clientScanId];
         if (job != null) {
-          scan
-            ..job = job
-            ..backendJobId = job.id
-            ..status = LocalScanStatus.submitted;
-          await _store!.save(scan);
+          await _recordJob(scan, job, _store!);
+          if (scan.discarded) _remote[job.id] = scan.job!;
         }
       }
       message = null;
     } on Exception catch (error) {
       if (epoch == _epoch) {
         message = 'Backend işlemleri yenilenemedi. Yerel kayıtlar korunuyor.';
-        final status =
-            error is DioException ? error.response?.statusCode : null;
-        final reason =
-            error is FormatException ? 'INVALID_JOB_LIST' : 'REQUEST_FAILED';
+        final status = error is DioException
+            ? error.response?.statusCode
+            : null;
+        final reason = error is FormatException
+            ? 'INVALID_JOB_LIST'
+            : 'REQUEST_FAILED';
         debugPrint(
-            'quick_scan.jobs_refresh_failed http=${status ?? 0} reason=$reason type=${error.runtimeType}',);
+          'quick_scan.jobs_refresh_failed http=${status ?? 0} reason=$reason type=${error.runtimeType}',
+        );
       }
     } finally {
       _refreshing = false;
@@ -706,6 +755,7 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
   }) async {
     if (!ready ||
         scan.userId != _userId ||
+        scan.discarded ||
         scan.delivered ||
         _busy.contains(scan.clientScanId)) {
       return;
@@ -732,7 +782,13 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> retryBackend(QuickJob job) async {
     await _idle?.future;
-    if (!ready || !job.canRetry || _refreshing) return;
+    if (!ready ||
+        !job.canRetry ||
+        _refreshing ||
+        (_remote[job.id]?.discarded ?? false) ||
+        _records.any((scan) => scan.discarded && scan.backendJobId == job.id)) {
+      return;
+    }
     _refreshing = true;
     final epoch = _epoch;
     final store = _store!;
@@ -741,8 +797,7 @@ class QuickScanQueue extends ChangeNotifier with WidgetsBindingObserver {
       if (epoch != _epoch) return;
       _remote[job.id] = updated;
       for (final scan in _records.where((s) => s.backendJobId == job.id)) {
-        scan.job = updated;
-        await store.save(scan);
+        await _recordJob(scan, updated, store);
       }
       _nextPoll = DateTime.fromMillisecondsSinceEpoch(0);
       notifyListeners();

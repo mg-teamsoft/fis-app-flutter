@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:fis_app_flutter/app/services/auth_navigation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _Observer extends NavigatorObserver {
   int logins = 0;
@@ -32,8 +32,9 @@ class _ExpiredPageState extends State<_ExpiredPage> {
 }
 
 void main() {
-  testWidgets('coalesces redirects triggered while a route builds',
-      (tester) async {
+  testWidgets('coalesces redirects triggered while a route builds', (
+    tester,
+  ) async {
     final observer = _Observer();
     await tester.pumpWidget(
       MaterialApp(
@@ -62,8 +63,9 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('redirect future releases API handlers before login is closed',
-      (tester) async {
+  testWidgets('redirect future releases API handlers before login is closed', (
+    tester,
+  ) async {
     final observer = _Observer();
     await tester.pumpWidget(
       MaterialApp(

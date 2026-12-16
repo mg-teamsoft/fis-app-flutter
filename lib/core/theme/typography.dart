@@ -1,5 +1,5 @@
 import 'package:fis_app_flutter/core/theme/extension.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// for consistent typography; style is taken from [BuildContext] theme.
 final class ThemeTypography extends Text {
@@ -33,14 +33,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.displayLarge?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w400,
-                    fontSize: (context.textTheme.displayLarge?.fontSize ?? 57) *
-                        _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.displayLarge?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w400,
+               fontSize:
+                   (context.textTheme.displayLarge?.fontSize ?? 57) *
+                   _getScale(context),
+             ),
+       );
 
   /// Headline Large
   /// fontSize: 32
@@ -57,15 +59,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.headlineLarge?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w400,
-                    fontSize:
-                        (context.textTheme.headlineLarge?.fontSize ?? 32) *
-                            _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.headlineLarge?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w400,
+               fontSize:
+                   (context.textTheme.headlineLarge?.fontSize ?? 32) *
+                   _getScale(context),
+             ),
+       );
 
   /// Headline Medium
   /// fontSize: 28
@@ -82,15 +85,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w400,
-                    fontSize:
-                        (context.textTheme.headlineMedium?.fontSize ?? 28) *
-                            _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.headlineMedium?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w400,
+               fontSize:
+                   (context.textTheme.headlineMedium?.fontSize ?? 28) *
+                   _getScale(context),
+             ),
+       );
 
   /// Headline Small
   /// fontSize: 24
@@ -107,15 +111,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w400,
-                    fontSize:
-                        (context.textTheme.headlineSmall?.fontSize ?? 24) *
-                            _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.headlineSmall?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w400,
+               fontSize:
+                   (context.textTheme.headlineSmall?.fontSize ?? 24) *
+                   _getScale(context),
+             ),
+       );
 
   /// Title Large
   /// fontSize: 22
@@ -132,14 +137,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w500,
-                    fontSize: (context.textTheme.titleLarge?.fontSize ?? 22) *
-                        _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.titleLarge?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w500,
+               fontSize:
+                   (context.textTheme.titleLarge?.fontSize ?? 22) *
+                   _getScale(context),
+             ),
+       );
 
   /// Title Medium
   /// fontSize: 16
@@ -156,14 +163,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w500,
-                    fontSize: (context.textTheme.titleMedium?.fontSize ?? 16) *
-                        _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.titleMedium?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w500,
+               fontSize:
+                   (context.textTheme.titleMedium?.fontSize ?? 16) *
+                   _getScale(context),
+             ),
+       );
 
   /// Title Small
   /// fontSize: 14
@@ -180,14 +189,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w500,
-                    fontSize: (context.textTheme.titleSmall?.fontSize ?? 14) *
-                        _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.titleSmall?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w500,
+               fontSize:
+                   (context.textTheme.titleSmall?.fontSize ?? 14) *
+                   _getScale(context),
+             ),
+       );
 
   /// Body Large
   /// fontSize: 16
@@ -204,14 +215,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w400,
-                    fontSize: (context.textTheme.bodyLarge?.fontSize ?? 16) *
-                        _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.bodyLarge?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w400,
+               fontSize:
+                   (context.textTheme.bodyLarge?.fontSize ?? 16) *
+                   _getScale(context),
+             ),
+       );
 
   /// Body Medium
   /// fontSize: 14
@@ -228,14 +241,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w400,
-                    fontSize: (context.textTheme.bodyMedium?.fontSize ?? 14) *
-                        _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.bodyMedium?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w400,
+               fontSize:
+                   (context.textTheme.bodyMedium?.fontSize ?? 14) *
+                   _getScale(context),
+             ),
+       );
 
   /// Body Small
   /// fontSize: 12
@@ -252,14 +267,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w400,
-                    fontSize: (context.textTheme.bodySmall?.fontSize ?? 12) *
-                        _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.bodySmall?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w400,
+               fontSize:
+                   (context.textTheme.bodySmall?.fontSize ?? 12) *
+                   _getScale(context),
+             ),
+       );
 
   /// Label Large
   /// fontSize: 14
@@ -276,14 +293,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w500,
-                    fontSize: (context.textTheme.labelLarge?.fontSize ?? 14) *
-                        _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.labelLarge?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w500,
+               fontSize:
+                   (context.textTheme.labelLarge?.fontSize ?? 14) *
+                   _getScale(context),
+             ),
+       );
 
   /// Label Medium
   /// fontSize: 12
@@ -300,14 +319,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w500,
-                    fontSize: (context.textTheme.labelMedium?.fontSize ?? 12) *
-                        _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.labelMedium?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w500,
+               fontSize:
+                   (context.textTheme.labelMedium?.fontSize ?? 12) *
+                   _getScale(context),
+             ),
+       );
 
   /// Label Small
   /// fontSize: 11
@@ -324,14 +345,16 @@ final class ThemeTypography extends Text {
     Color? color,
     FontWeight? weight,
   }) : super(
-          style: style ??
-              Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: color ?? context.colorScheme.onPrimary,
-                    fontWeight: weight ?? FontWeight.w500,
-                    fontSize: (context.textTheme.labelSmall?.fontSize ?? 11) *
-                        _getScale(context),
-                  ),
-        );
+         style:
+             style ??
+             Theme.of(context).textTheme.labelSmall?.copyWith(
+               color: color ?? context.colorScheme.onPrimary,
+               fontWeight: weight ?? FontWeight.w500,
+               fontSize:
+                   (context.textTheme.labelSmall?.fontSize ?? 11) *
+                   _getScale(context),
+             ),
+       );
 
   static double _getScale(BuildContext context) {
     final width = MediaQuery.of(context).size.width;

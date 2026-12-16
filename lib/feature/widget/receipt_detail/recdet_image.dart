@@ -48,13 +48,13 @@ class _ReceiptImageState extends State<_ReceiptDetailImage> {
                           fit: BoxFit.fitWidth,
                           fadeInDuration: Duration.zero,
                           fadeOutDuration: Duration.zero,
-                          placeholder: (_, __) => SizedBox(
+                          placeholder: (_, _) => SizedBox(
                             height: widget.size.height * 0.25,
                             child: const Center(
                               child: CircularProgressIndicator(),
                             ),
                           ),
-                          errorWidget: (_, __, error) {
+                          errorWidget: (_, _, error) {
                             debugPrint(
                               'Receipt image load failed. url=${widget.imageUrl} error=$error',
                             );

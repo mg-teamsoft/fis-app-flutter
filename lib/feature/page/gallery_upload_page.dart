@@ -5,8 +5,8 @@ import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/receipt_service.dart';
 import 'package:fis_app_flutter/app/services/upload_service.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 part '../controller/gallery_upload_controller.dart';
 part '../view/gallery_upload_view.dart';

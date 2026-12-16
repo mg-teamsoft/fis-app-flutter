@@ -88,11 +88,11 @@ extension _GalleryExport on _ConnectionReceiptGallery {
                         ),
                         onPressed:
                             _exporting || _error != null || _isLoadingInitial
-                                ? null
-                                : () => _update(() {
-                                      _selectionMode = !_selectionMode;
-                                      _selectedIds.clear();
-                                    }),
+                            ? null
+                            : () => _update(() {
+                                _selectionMode = !_selectionMode;
+                                _selectedIds.clear();
+                              }),
                         icon: Icon(
                           _selectionMode
                               ? Icons.close
@@ -125,7 +125,8 @@ extension _GalleryExport on _ConnectionReceiptGallery {
                     selectedCount: _selectedIds.length,
                     summary:
                         '${_selectedIds.length}/100 seçili · ${NumberFormat.currency(locale: 'tr_TR', symbol: '₺').format(total)}',
-                    onSelectAll: _exporting ||
+                    onSelectAll:
+                        _exporting ||
                             _error != null ||
                             _isSearching ||
                             _isLoadingInitial
@@ -147,9 +148,11 @@ extension _GalleryExport on _ConnectionReceiptGallery {
                               _reconcileSelection();
                             });
                           },
-                    onClear:
-                        _exporting ? null : () => _update(_selectedIds.clear),
-                    onExport: _exporting ||
+                    onClear: _exporting
+                        ? null
+                        : () => _update(_selectedIds.clear),
+                    onExport:
+                        _exporting ||
                             _selectedIds.isEmpty ||
                             _error != null ||
                             _isLoadingInitial ||
@@ -187,9 +190,11 @@ extension _GalleryExport on _ConnectionReceiptGallery {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Eski fişleri aktarma onayı'),
-          content: Text('$legacyCount fişin eski aktarım geçmişi bilinmiyor. '
-              'Bu fişler daha önce çalışma kitabınıza eklenmiş olabilir. '
-              'Yeniden aktarım Excel’de mükerrer kayıt oluşturabilir. Devam etmek istiyor musunuz?'),
+          content: Text(
+            '$legacyCount fişin eski aktarım geçmişi bilinmiyor. '
+            'Bu fişler daha önce çalışma kitabınıza eklenmiş olabilir. '
+            'Yeniden aktarım Excel’de mükerrer kayıt oluşturabilir. Devam etmek istiyor musunuz?',
+          ),
           actions: [
             TextButton(
               style: TextButton.styleFrom(
@@ -260,8 +265,9 @@ extension _GalleryExport on _ConnectionReceiptGallery {
                     'Başarılı: ${result.count('success')} · Başarısız: ${result.count('failed')} · Atlanan: ${result.count('skipped')}',
                   ),
                   if (result.busy) Text(receiptErrorMessage('WORKBOOK_BUSY')),
-                  for (final row
-                      in result.results.where((r) => r.status != 'success'))
+                  for (final row in result.results.where(
+                    (r) => r.status != 'success',
+                  ))
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
@@ -288,6 +294,10 @@ extension _GalleryExport on _ConnectionReceiptGallery {
         actions: [
           if (result?.filePath != null)
             TextButton(
+              style: TextButton.styleFrom(
+                backgroundColor: Colors.green.shade700,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () async {
                 Navigator.pop(ctx);
                 try {
@@ -309,9 +319,13 @@ extension _GalleryExport on _ConnectionReceiptGallery {
                   }
                 }
               },
-              child: const Text('Çalışma kitabını aç'),
+              child: const Text('Excel Aç'),
             ),
           TextButton(
+            style: TextButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Kapat'),
           ),
@@ -324,12 +338,13 @@ extension _GalleryExport on _ConnectionReceiptGallery {
 class _ReceiptSelectionRow extends StatelessWidget {
   const _ReceiptSelectionRow({required this.receipt, required this.builder});
   final ModelReceipt receipt;
-  final Widget Function(Widget? checkbox) builder;
+  final Widget Function(Widget? checkbox, Widget? guidance) builder;
   @override
   Widget build(BuildContext context) {
     final page = context.findAncestorStateOfType<_PageReceiptGalleryState>();
     final state = receipt.receiptStatus;
-    final enabled = page != null &&
+    final enabled =
+        page != null &&
         !page._readOnly &&
         page._canSelect(receipt) &&
         receipt.id.isNotEmpty &&
@@ -337,7 +352,7 @@ class _ReceiptSelectionRow extends StatelessWidget {
         page._error == null &&
         !page._isLoadingInitial;
     final selecting = page?._selectionMode ?? false;
-    final checkbox = selecting
+    Widget? checkbox = selecting && state.exportStatus != 'EXPORTED'
         ? Checkbox(
             value: page!._selectedIds.contains(receipt.id),
             onChanged: enabled
@@ -361,20 +376,89 @@ class _ReceiptSelectionRow extends StatelessWidget {
                 : null,
           )
         : null;
+    final automatic =
+        page?._scanQueue?.automaticReceiptIds.contains(receipt.id) ?? false;
+    final canCorrect =
+        !state.discarded &&
+        !automatic &&
+        !const [
+          'EXPORTED',
+          'EXPORTING',
+          'OUTCOME_UNKNOWN',
+        ].contains(state.exportStatus) &&
+        (const ['REVIEW_REQUIRED', 'FAILED'].contains(state.processingStatus) ||
+            const [
+              'REQUIRED_FIELD',
+              'INVALID_DATE',
+              'INVALID_SOURCE_DATE',
+              'INVALID_AMOUNT',
+              'VAT_INCONSISTENT',
+              'EXTRACTION_WARNING',
+            ].contains(state.cannotExportReason));
+    final reason = automatic
+        ? 'Otomatik Excel aktarımı devam ediyor.'
+        : canCorrect
+        ? (state.processingError != null
+              ? state.processingError!.userMessage
+              : state.cannotExportReason != null &&
+                    state.cannotExportReason != 'PROCESSING_NOT_COMPLETED'
+              ? state.unavailableMessage
+              : 'Excel’e aktarmadan önce bilgileri düzeltin.')
+        : state.unavailableMessage;
+    final canOpen =
+        page != null &&
+        !page._readOnly &&
+        !page._exporting &&
+        !page._isLoadingInitial;
+    void open() {
+      if (canCorrect) {
+        unawaited(page!._correctReceipt(receipt));
+      } else {
+        unawaited(page!._openDetails(receipt));
+      }
+    }
+
+    final guidance = selecting && !enabled
+        ? Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: InkWell(
+              onTap: canOpen ? open : null,
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  const Icon(Icons.info_outline, size: 18),
+                  Text(reason),
+                  if (canOpen)
+                    TextButton.icon(
+                      onPressed: open,
+                      icon: Icon(
+                        canCorrect ? Icons.edit_outlined : Icons.arrow_forward,
+                        size: 18,
+                      ),
+                      label: Text(canCorrect ? 'Düzelt' : 'Detayları gör'),
+                    ),
+                ],
+              ),
+            ),
+          )
+        : null;
+    if (checkbox != null && !enabled && canOpen) {
+      checkbox = Semantics(
+        button: true,
+        label: '$reason ${canCorrect ? "Düzelt" : "Detayları gör"}',
+        child: GestureDetector(
+          key: ValueKey('blocked-selection-${receipt.id}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: open,
+          child: AbsorbPointer(child: checkbox),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        builder(checkbox),
-        if (selecting && !enabled)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              page?._scanQueue?.automaticReceiptIds.contains(receipt.id) ??
-                      false
-                  ? 'Otomatik Excel aktarımı devam ediyor.'
-                  : state.unavailableMessage,
-            ),
-          ),
+        builder(checkbox, guidance),
         ReceiptStatusBadges(state: state),
         const SizedBox(height: 12),
       ],
@@ -406,9 +490,7 @@ class _ReceiptExportActions extends StatelessWidget {
       'Seçimleri kaldır',
       if (exporting) '$selectedCount fiş aktarılıyor…' else "Excel'e aktar",
     ];
-    final textStyle = Theme.of(context)
-        .textTheme
-        .labelLarge!
+    final textStyle = Theme.of(context).textTheme.labelLarge!
         .copyWith(fontWeight: FontWeight.w600);
     final style = OutlinedButton.styleFrom(
       textStyle: textStyle,
@@ -475,9 +557,11 @@ class _ReceiptExportActions extends StatelessWidget {
                     .fold<double>(8, (total, width) => total + width)) {
               return Row(
                 children: [
-                  for (var index = 0;
-                      index < selectionButtons.length;
-                      index++) ...[
+                  for (
+                    var index = 0;
+                    index < selectionButtons.length;
+                    index++
+                  ) ...[
                     if (index > 0) const SizedBox(width: 8),
                     Expanded(
                       flex: widths[index].ceil(),

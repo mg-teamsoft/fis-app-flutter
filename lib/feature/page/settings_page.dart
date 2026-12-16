@@ -4,8 +4,8 @@ import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/settings_service.dart';
 import 'package:fis_app_flutter/app/widget/checkbox_tile.dart';
 import 'package:fis_app_flutter/model/receipt_detail.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
+import 'package:material_ui/material_ui.dart';
 
 part '../controller/settings_controller.dart';
 part '../view/settings_view.dart';

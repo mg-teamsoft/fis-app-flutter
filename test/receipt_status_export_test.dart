@@ -10,26 +10,25 @@ import 'package:fis_app_flutter/feature/page/receipt_gallery_page.dart';
 import 'package:fis_app_flutter/feature/widget/receipt_edit_dialog.dart';
 import 'package:fis_app_flutter/feature/widget/receipt_status_badges.dart';
 import 'package:fis_app_flutter/model/receipt_status.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
 
 Map<String, dynamic> receipt(
   String id, {
   bool eligible = true,
   String export = 'NOT_EXPORTED',
   String processing = 'COMPLETED',
-}) =>
-    {
-      'id': id,
-      'businessName': 'Market $id',
-      'receiptNumber': id,
-      'transactionDate': '2026-11-01',
-      'totalAmount': 120,
-      'processingStatus': processing,
-      'exportStatus': export,
-      'canExport': eligible,
-    };
+}) => {
+  'id': id,
+  'businessName': 'Market $id',
+  'receiptNumber': id,
+  'transactionDate': '2026-11-01',
+  'totalAmount': 120,
+  'processingStatus': processing,
+  'exportStatus': export,
+  'canExport': eligible,
+};
 
 void main() {
   setUpAll(() => initializeDateFormatting('tr_TR'));
@@ -89,8 +88,9 @@ void main() {
       false,
     );
     expect(
-      ReceiptFilter.errors
-          .matches(ReceiptStatus.fromJson(receipt('a', export: 'FAILED'))),
+      ReceiptFilter.errors.matches(
+        ReceiptStatus.fromJson(receipt('a', export: 'FAILED')),
+      ),
       true,
     );
     expect(
@@ -119,8 +119,9 @@ void main() {
         false,
       );
     }
-    final outcomeUnknown =
-        ReceiptStatus.fromJson(receipt('a', export: 'OUTCOME_UNKNOWN'));
+    final outcomeUnknown = ReceiptStatus.fromJson(
+      receipt('a', export: 'OUTCOME_UNKNOWN'),
+    );
     expect(ReceiptFilter.errors.matches(outcomeUnknown), true);
     expect(outcomeUnknown.exportLabel, 'Son aktarım sonucu belirsiz');
     expect(
@@ -139,9 +140,7 @@ void main() {
     );
   });
 
-  test(
-      'batch deduplicates, limits, guards duplicate submissions and reads mixed results',
-      () async {
+  test('batch deduplicates, limits, guards duplicate submissions and reads mixed results', () async {
     final dio = Dio();
     final pending = Completer<void>();
     var requests = 0;
@@ -193,35 +192,143 @@ void main() {
     expect(report.filePath, 'https://example.com/workbook');
   });
 
-  testWidgets('status badges separate errors without exposing server messages',
-      (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ReceiptStatusBadges(
-            state: ReceiptStatus.fromJson({
-              ...receipt('a', export: 'FAILED', processing: 'REVIEW_REQUIRED'),
-              'processingError': {
-                'errorCode': 'EXTRACTION_WARNING',
-                'errorMessage': 'secret',
-              },
-              'exportError': {
-                'errorCode': 'EXPORT_FAILED',
-                'errorMessage': 'AccessDenied',
-              },
-            }),
+  testWidgets(
+    'status badges separate errors without exposing server messages',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReceiptStatusBadges(
+              state: ReceiptStatus.fromJson({
+                ...receipt(
+                  'a',
+                  export: 'FAILED',
+                  processing: 'REVIEW_REQUIRED',
+                ),
+                'processingError': {
+                  'errorCode': 'EXTRACTION_WARNING',
+                  'errorMessage': 'secret',
+                },
+                'exportError': {
+                  'errorCode': 'EXPORT_FAILED',
+                  'errorMessage': 'AccessDenied',
+                },
+              }),
+            ),
           ),
         ),
-      ),
+      );
+      expect(find.text('Kontrol gerekli'), findsOneWidget);
+      expect(find.text('Aktarım hatası'), findsOneWidget);
+      await tester.tap(find.text('Hata ayrıntıları'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('İşleme:'), findsOneWidget);
+      expect(find.textContaining('Excel aktarımı:'), findsOneWidget);
+      expect(find.textContaining('AccessDenied'), findsNothing);
+    },
+  );
+
+  for (final entry in ['Düzelt', 'checkbox', 'reason']) {
+    testWidgets(
+      'blocked selection opens correction via $entry and refreshes eligibility',
+      (tester) async {
+        tester.view.physicalSize = entry == 'Düzelt'
+            ? const Size(390, 1000)
+            : const Size(1200, 1400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        var saved = false;
+        var patches = 0;
+        final interceptor = InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.method == 'PATCH') {
+              saved = true;
+              patches++;
+            }
+            final bad = <String, dynamic>{
+              ...receipt(
+                'bad',
+                eligible: saved,
+                processing: saved ? 'COMPLETED' : 'REVIEW_REQUIRED',
+              ),
+              'vatAmount': 20,
+              'vatRate': 20,
+              'transactionType': 'purchase',
+              'paymentType': 'card',
+              if (!saved) 'processingError': {'errorCode': 'VAT_INCONSISTENT'},
+            };
+            handler.resolve(
+              Response<dynamic>(
+                requestOptions: options,
+                statusCode: 200,
+                data: options.path.endsWith('listReceiptListItems')
+                    ? [bad, receipt('valid')]
+                    : options.path.endsWith('vat-rates')
+                    ? {
+                        'vatRates': [1, 10, 20],
+                      }
+                    : options.path == '/api/receipts/bad'
+                    ? bad
+                    : <dynamic>[],
+              ),
+            );
+          },
+        );
+        ApiClient().dio.interceptors.insert(0, interceptor);
+        addTearDown(() => ApiClient().dio.interceptors.remove(interceptor));
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeApp.light,
+            home: const Scaffold(body: PageReceiptGallery()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Düzelt'), findsNothing);
+        await tester.tap(find.text('Seçim Yap'));
+        await tester.pumpAndSettle();
+        const reason = 'KDV oran ve tutarlarını kontrol edin.';
+        expect(find.text(reason), findsOneWidget);
+        expect(find.text('Düzelt'), findsOneWidget);
+        final disabled = find.byWidgetPredicate(
+          (w) => w is Checkbox && w.onChanged == null,
+        );
+        expect(disabled, findsOneWidget);
+        await tester.ensureVisible(find.text('Tüm aktarılabilirleri seç'));
+        await tester.tap(find.text('Tüm aktarılabilirleri seç'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('1/100 seçili'), findsOneWidget);
+        final target = entry == 'checkbox'
+            ? find.byKey(const ValueKey('blocked-selection-bad'))
+            : find.text(entry == 'reason' ? reason : 'Düzelt');
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReceiptEditDialog), findsOneWidget);
+        await tester.ensureVisible(find.byType(CheckboxListTile));
+        await tester.tap(find.byType(CheckboxListTile));
+        await tester.pump();
+        await tester.tap(find.text('Kaydet'));
+        await tester.pumpAndSettle();
+        expect(patches, 1);
+        expect(find.byType(ReceiptEditDialog), findsNothing);
+        await tester.drag(find.byType(NestedScrollView), const Offset(0, 1200));
+        await tester.pumpAndSettle();
+        expect(find.text('Seçimden çık'), findsOneWidget);
+        expect(find.text('Düzelt'), findsNothing);
+        final boxes = tester
+            .widgetList<Checkbox>(find.byType(Checkbox))
+            .toList();
+        expect(boxes.length, 2);
+        expect(boxes.every((box) => box.onChanged != null), isTrue);
+        await tester.ensureVisible(find.text('Tüm aktarılabilirleri seç'));
+        await tester.tap(find.text('Tüm aktarılabilirleri seç'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('2/100 seçili'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
     );
-    expect(find.text('Kontrol gerekli'), findsOneWidget);
-    expect(find.text('Aktarım hatası'), findsOneWidget);
-    await tester.tap(find.text('Hata ayrıntıları'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('İşleme:'), findsOneWidget);
-    expect(find.textContaining('Excel aktarımı:'), findsOneWidget);
-    expect(find.textContaining('AccessDenied'), findsNothing);
-  });
+  }
 
   for (final outcome in [
     'success',
@@ -233,8 +340,9 @@ void main() {
     'legacyCancel',
   ]) {
     testWidgets('gallery selection and refresh after $outcome', (tester) async {
-      tester.view.physicalSize =
-          outcome == 'success' ? const Size(400, 900) : const Size(1200, 1400);
+      tester.view.physicalSize = outcome == 'success'
+          ? const Size(400, 900)
+          : const Size(1200, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -248,8 +356,9 @@ void main() {
             data = [
               receipt(
                 'a',
-                export:
-                    outcome.startsWith('legacy') ? 'UNKNOWN' : 'NOT_EXPORTED',
+                export: outcome.startsWith('legacy')
+                    ? 'UNKNOWN'
+                    : 'NOT_EXPORTED',
               ),
               receipt('b'),
               receipt('c', eligible: false, export: 'OUTCOME_UNKNOWN'),
@@ -299,7 +408,7 @@ void main() {
                           'id': 'b',
                           'status': 'skipped',
                           'code': 'WORKBOOK_BUSY',
-                        }
+                        },
                       ],
                     },
                   ),
@@ -347,8 +456,9 @@ void main() {
             .onPressed,
         isNull,
       );
-      final checkboxes =
-          tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
+      final checkboxes = tester
+          .widgetList<Checkbox>(find.byType(Checkbox))
+          .toList();
       expect(checkboxes.where((c) => c.onChanged != null).length, 2);
       expect(checkboxes.where((c) => c.onChanged == null).length, 1);
       await tester.ensureVisible(find.byType(Checkbox).first);
@@ -422,73 +532,74 @@ void main() {
 
   for (final acknowledge in [false, true]) {
     testWidgets(
-        'edit submits ISO date and explicit review acknowledgement $acknowledge',
-        (tester) async {
-      tester.view.physicalSize = const Size(1200, 1600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      Map<dynamic, dynamic>? patch;
-      final data = {
-        ...receipt('a', processing: 'REVIEW_REQUIRED'),
-        'transactionType': 'purchase',
-        'paymentType': 'card',
-        'vatAmount': 20,
-        'vatRate': 20,
-      };
-      final interceptor = InterceptorsWrapper(
-        onRequest: (options, handler) {
-          if (options.method == 'PATCH') patch = options.data as Map;
-          handler.resolve(
-            Response<dynamic>(
-              requestOptions: options,
-              statusCode: 200,
-              data: options.path.endsWith('vat-rates')
-                  ? {
-                      'vatRates': [0, 20],
-                    }
-                  : {
-                      ...data,
-                      'processingStatus': 'COMPLETED',
-                      'canExport': true,
-                    },
-            ),
-          );
-        },
-      );
-      ApiClient().dio.interceptors.insert(0, interceptor);
-      addTearDown(() => ApiClient().dio.interceptors.remove(interceptor));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => showDialog<ModelReceiptDetail>(
-                  context: context,
-                  builder: (_) => ReceiptEditDialog(
-                    id: 'a',
-                    detail: ModelReceiptDetail.fromJson(data),
+      'edit submits ISO date and explicit review acknowledgement $acknowledge',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        Map<dynamic, dynamic>? patch;
+        final data = {
+          ...receipt('a', processing: 'REVIEW_REQUIRED'),
+          'transactionType': 'purchase',
+          'paymentType': 'card',
+          'vatAmount': 20,
+          'vatRate': 20,
+        };
+        final interceptor = InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.method == 'PATCH') patch = options.data as Map;
+            handler.resolve(
+              Response<dynamic>(
+                requestOptions: options,
+                statusCode: 200,
+                data: options.path.endsWith('vat-rates')
+                    ? {
+                        'vatRates': [0, 20],
+                      }
+                    : {
+                        ...data,
+                        'processingStatus': 'COMPLETED',
+                        'canExport': true,
+                      },
+              ),
+            );
+          },
+        );
+        ApiClient().dio.interceptors.insert(0, interceptor);
+        addTearDown(() => ApiClient().dio.interceptors.remove(interceptor));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showDialog<ModelReceiptDetail>(
+                    context: context,
+                    builder: (_) => ReceiptEditDialog(
+                      id: 'a',
+                      detail: ModelReceiptDetail.fromJson(data),
+                    ),
                   ),
+                  child: const Text('edit'),
                 ),
-                child: const Text('edit'),
               ),
             ),
           ),
-        ),
-      );
-      await tester.tap(find.text('edit'));
-      await tester.pumpAndSettle();
-      if (acknowledge) {
-        await tester.ensureVisible(find.byType(CheckboxListTile));
-        await tester.tap(find.byType(CheckboxListTile));
-        await tester.pump();
-      }
-      await tester.tap(find.text('Kaydet'));
-      await tester.pumpAndSettle();
-      expect(patch?['transactionDate'], '2026-11-01T00:00:00.000');
-      expect(patch?.containsKey('acknowledgeReview'), acknowledge);
-      if (acknowledge) expect(patch?['acknowledgeReview'], true);
-      expect(patch?.containsKey('processingStatus'), false);
-    });
+        );
+        await tester.tap(find.text('edit'));
+        await tester.pumpAndSettle();
+        if (acknowledge) {
+          await tester.ensureVisible(find.byType(CheckboxListTile));
+          await tester.tap(find.byType(CheckboxListTile));
+          await tester.pump();
+        }
+        await tester.tap(find.text('Kaydet'));
+        await tester.pumpAndSettle();
+        expect(patch?['transactionDate'], '2026-11-01T00:00:00.000');
+        expect(patch?.containsKey('acknowledgeReview'), acknowledge);
+        if (acknowledge) expect(patch?['acknowledgeReview'], true);
+        expect(patch?.containsKey('processingStatus'), false);
+      },
+    );
   }
 }

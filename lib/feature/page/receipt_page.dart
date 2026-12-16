@@ -8,8 +8,8 @@ import 'package:fis_app_flutter/app/services/receipt_image_service.dart';
 import 'package:fis_app_flutter/app/services/receipt_service.dart';
 import 'package:fis_app_flutter/app/widget/build_action.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 part '../controller/receipt_controller.dart';
 part '../view/receipt_view.dart';

@@ -1,5 +1,5 @@
 import 'package:fis_app_flutter/app/import/theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class WidgetButton extends StatelessWidget {
   const WidgetButton({
@@ -8,8 +8,10 @@ class WidgetButton extends StatelessWidget {
     required this.icon,
     super.key,
     this.radius = const BorderRadiusGeometry.all(Radius.circular(8)),
-    this.size =
-        const Size(ThemeSize.buttonHeightXXLarge, ThemeSize.buttonHeightMedium),
+    this.size = const Size(
+      ThemeSize.buttonHeightXXLarge,
+      ThemeSize.buttonHeightMedium,
+    ),
     this.color,
   });
   final String text;

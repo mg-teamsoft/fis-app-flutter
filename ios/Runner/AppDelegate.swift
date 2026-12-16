@@ -5,42 +5,44 @@ import CoreImage
 import ImageIO
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let cropQueue = DispatchQueue(label: "fis_app.receipt_crop", qos: .userInitiated)
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
-    if let registrar = registrar(forPlugin: "ReceiptDocumentCropper") {
-      let channel = FlutterMethodChannel(name: "fis_app/receipt_crop", binaryMessenger: registrar.messenger())
-      channel.setMethodCallHandler { [weak self] call, result in
-        guard call.method == "cropDocument" else {
-          result(FlutterMethodNotImplemented)
-          return
-        }
-        guard let arguments = call.arguments as? [String: Any],
-              let path = arguments["path"] as? String else {
-          result(FlutterError(code: "invalid_image", message: "Image path is required", details: nil))
-          return
-        }
-        let quickScan = arguments["quickScan"] as? Bool ?? false
-        self?.cropQueue.async {
-          autoreleasepool {
-            do {
-              let data = try Self.cropDocument(path: path, quickScan: quickScan)
-              DispatchQueue.main.async { result(data.map { FlutterStandardTypedData(bytes: $0) }) }
-            } catch {
-              DispatchQueue.main.async {
-                result(FlutterError(code: "crop_failed", message: error.localizedDescription, details: nil))
-              }
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let registrar = engineBridge.applicationRegistrar
+    let channel = FlutterMethodChannel(name: "fis_app/receipt_crop", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "cropDocument" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let arguments = call.arguments as? [String: Any],
+            let path = arguments["path"] as? String else {
+        result(FlutterError(code: "invalid_image", message: "Image path is required", details: nil))
+        return
+      }
+      let quickScan = arguments["quickScan"] as? Bool ?? false
+      self?.cropQueue.async {
+        autoreleasepool {
+          do {
+            let data = try Self.cropDocument(path: path, quickScan: quickScan)
+            DispatchQueue.main.async { result(data.map { FlutterStandardTypedData(bytes: $0) }) }
+          } catch {
+            DispatchQueue.main.async {
+              result(FlutterError(code: "crop_failed", message: error.localizedDescription, details: nil))
             }
           }
         }
       }
     }
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   static func cropDocument(path: String, quickScan: Bool = false) throws -> Data? {

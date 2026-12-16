@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class ThemePadding extends EdgeInsets {
   /// [8] padding all
@@ -24,33 +24,33 @@ final class ThemePadding extends EdgeInsets {
 
   /// [20] horizontal symmetric
   const ThemePadding.horizontalSymmetric()
-      : super.symmetric(horizontal: _spacingL);
+    : super.symmetric(horizontal: _spacingL);
 
   /// [16] horizontal symmetric
   const ThemePadding.horizontalSymmetricMedium()
-      : super.symmetric(horizontal: _spacingM);
+    : super.symmetric(horizontal: _spacingM);
 
   /// [24] horizontal symmetric
   const ThemePadding.horizontalSymmetricLarge()
-      : super.symmetric(horizontal: _spacingXl);
+    : super.symmetric(horizontal: _spacingXl);
 
   /// [20] vertical symmetric
   const ThemePadding.verticalSymmetric() : super.symmetric(vertical: _spacingL);
 
   /// [8] vertical symmetric (alias: page vertical 8)
   const ThemePadding.verticalSymmetricSmall()
-      : super.symmetric(vertical: _spacingXs);
+    : super.symmetric(vertical: _spacingXs);
 
   /// [8] page vertical (same as verticalSymmetricSmall)
   const ThemePadding.pageVertical8() : super.symmetric(vertical: _spacingXs);
 
   /// [16] vertical symmetric
   const ThemePadding.verticalSymmetricMedium()
-      : super.symmetric(vertical: _spacingM);
+    : super.symmetric(vertical: _spacingM);
 
   /// [24] vertical symmetric
   const ThemePadding.verticalSymmetricLarge()
-      : super.symmetric(vertical: _spacingXl);
+    : super.symmetric(vertical: _spacingXl);
 
   /// [8] margin bottom
   const ThemePadding.marginBottom8() : super.only(bottom: _spacingXs);
@@ -79,10 +79,10 @@ final class ThemePadding extends EdgeInsets {
   /// [8] horizontal symmetric free
   // ignore: prefer_const_constructors_in_immutables
   ThemePadding.horizontalSymmetricFree(double horizontal)
-      : super.symmetric(horizontal: horizontal);
+    : super.symmetric(horizontal: horizontal);
   // ignore: prefer_const_constructors_in_immutables -- runtime value
   ThemePadding.verticalSymmetricFree(double vertical)
-      : super.symmetric(vertical: vertical);
+    : super.symmetric(vertical: vertical);
 
   static const double _spacingXs = 8;
   static const double _spacingS = 10;

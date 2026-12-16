@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
+import 'package:fis_app_flutter/model/document_disposition.dart';
 import 'package:fis_app_flutter/model/status_type.dart';
 
 class JobPollingService {
@@ -24,21 +25,25 @@ class JobPollingService {
       if (!_active) return;
       try {
         final res = await ApiClient().dio.get<Map<String, dynamic>>(
-              '/api/job/$jobId',
-              cancelToken: _cancelToken,
-            );
+          '/api/job/$jobId',
+          cancelToken: _cancelToken,
+        );
         final data = res.data!;
-        final job = data['job'] is Map<String, dynamic>
-            ? data['job'] as Map<String, dynamic>
-            : data;
+        final job = scanResponseData(data);
         onUpdate(job);
 
         final status = (job['status'] as String?) ?? '';
-        if (status == StatusType.done.name ||
+        if (DocumentDisposition.fromJson(job).discarded ||
+            job['queueState'] == 'DONE' ||
+            job['queueState'] == 'DEAD' ||
+            status == StatusType.done.name ||
             status == StatusType.failed.name ||
             status == 'error' ||
-            const ['COMPLETED', 'REVIEW_REQUIRED', 'FAILED']
-                .contains(job['processingStatus'])) {
+            const [
+              'COMPLETED',
+              'REVIEW_REQUIRED',
+              'FAILED',
+            ].contains(job['processingStatus'])) {
           stop();
           return;
         }

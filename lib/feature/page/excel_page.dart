@@ -8,7 +8,7 @@ import 'package:fis_app_flutter/app/services/excel_service.dart';
 import 'package:fis_app_flutter/app/services/file_download_service.dart';
 import 'package:fis_app_flutter/model/excel_file_entry.dart';
 import 'package:fis_app_flutter/model/status_type.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:open_filex/open_filex.dart';
 
 part '../controller/excel_controller.dart';
@@ -46,8 +46,9 @@ class _PageExcelState extends State<PageExcel> with _ConnectionExcel {
       isNotifying: _isNotifying,
       isManagerNotified: _isManagerNotified,
       notifyUpdate: _notifyUpdate,
-      hasManager: _supervisors
-          .any((s) => s.status == 'ACTIVE' || s.status == 'ACCEPTED'),
+      hasManager: _supervisors.any(
+        (s) => s.status == 'ACTIVE' || s.status == 'ACCEPTED',
+      ),
       notifyManager: _notifyManager,
     );
   }

@@ -81,19 +81,20 @@ mixin _ConnectionSettings on State<PageSettings> {
   void _applyRules(Map<String, dynamic> rules) {
     final min = double.tryParse(rules['MIN_AMOUNT_LIMIT']?.toString() ?? '');
     final max = double.tryParse(rules['MAX_AMOUNT_LIMIT']?.toString() ?? '');
-    final target =
-        double.tryParse(rules['MOUNTLY_TARGET_AMOUNT']?.toString() ?? '');
+    final target = double.tryParse(
+      rules['MOUNTLY_TARGET_AMOUNT']?.toString() ?? '',
+    );
     final excluded = _parseExcludedList(rules['TRANSACTION_TYPE_EXCLUDE_LIST']);
 
     _suppressChanges = true;
     if (min != null) {
-      _minLimitController.text = _formatCurrencyDisplay(min);
+      _minLimitController.text = _formatAmountDisplay(min);
     }
     if (max != null) {
-      _maxLimitController.text = _formatCurrencyDisplay(max);
+      _maxLimitController.text = _formatAmountDisplay(max);
     }
     if (target != null) {
-      _monthlyTargetController.text = _formatCurrencyDisplay(target);
+      _monthlyTargetController.text = _formatAmountDisplay(target);
     }
 
     setState(() {
@@ -159,8 +160,8 @@ mixin _ConnectionSettings on State<PageSettings> {
     return value.toStringAsFixed(2);
   }
 
-  String _formatCurrencyDisplay(double value) {
-    return '₺${_formatNumber(value).replaceAll('.', ',')}';
+  String _formatAmountDisplay(double value) {
+    return _formatNumber(value).replaceAll('.', ',');
   }
 
   void _onFormChanged() {
@@ -172,6 +173,7 @@ mixin _ConnectionSettings on State<PageSettings> {
 
   Future<void> _saveSettings() async {
     if (_saving || _loading) return;
+    FocusScope.of(context).unfocus();
 
     final minLimit = _formatNumber(_parseCurrency(_minLimitController.text));
     final maxLimit = _formatNumber(_parseCurrency(_maxLimitController.text));

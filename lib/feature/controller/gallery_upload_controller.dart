@@ -13,8 +13,8 @@ mixin _ConnectionGalleryUpload on State<PageGalleryUpload> {
     super.initState();
     _img = _picked != null
         ? kIsWeb
-            ? (_pickedBytes != null ? Image.memory(_pickedBytes!) : null)
-            : Image.file(File(_picked!.path))
+              ? (_pickedBytes != null ? Image.memory(_pickedBytes!) : null)
+              : Image.file(File(_picked!.path))
         : null;
   }
 
@@ -56,7 +56,7 @@ mixin _ConnectionGalleryUpload on State<PageGalleryUpload> {
   }
 
   Future<void> _upload() async {
-    if (_picked == null) return;
+    if (_uploading || _picked == null) return;
     setState(() => _uploading = true);
 
     final res = await _uploader.uploadReceiptImage(_picked!);
@@ -64,15 +64,28 @@ mixin _ConnectionGalleryUpload on State<PageGalleryUpload> {
     if (!mounted) return;
     setState(() => _uploading = false);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: ThemeTypography.bodyLarge(
-          context,
-          res.message,
-          color: res.success ? context.theme.success : context.theme.error,
-          weight: FontWeight.w700,
+    if (res.discarded) {
+      setState(() {
+        _picked = null;
+        _pickedBytes = null;
+        _img = null;
+      });
+    }
+    for (final result in res.responses.isEmpty ? [res] : res.responses) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: ThemeTypography.bodyLarge(
+            context,
+            result.message,
+            color: result.discarded
+                ? context.colorScheme.onInverseSurface
+                : result.success
+                ? context.theme.success
+                : context.theme.error,
+            weight: FontWeight.w700,
+          ),
         ),
-      ),
-    );
+      );
+    }
   }
 }

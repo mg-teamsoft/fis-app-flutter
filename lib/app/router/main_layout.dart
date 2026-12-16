@@ -6,8 +6,8 @@ import 'package:fis_app_flutter/app/services/quick_scan_queue.dart';
 import 'package:fis_app_flutter/app/widget/scaffold.dart';
 import 'package:fis_app_flutter/feature/page/quick_scan_page.dart';
 import 'package:fis_app_flutter/model/receipt_flow_models.dart';
-import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 part './mixin_main_layout.dart';

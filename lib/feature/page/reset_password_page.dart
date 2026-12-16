@@ -1,6 +1,6 @@
 import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/auth_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 part '../controller/reset_password_controller.dart';
 part '../view/reset_password_view.dart';

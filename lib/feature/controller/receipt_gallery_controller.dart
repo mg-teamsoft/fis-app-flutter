@@ -34,7 +34,8 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
   void _scanChanged() {
     if (!mounted || _readOnly) return;
     _reconcileSelection();
-    final signature = _scanQueue!.records
+    final signature =
+        _scanQueue!.records
             .where((s) => s.receiptId != null)
             .map(
               (s) =>
@@ -129,12 +130,12 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
         _customerItems = customers;
         _selectedCustomerId =
             customers.any((item) => item.id == _selectedCustomerId)
-                ? _selectedCustomerId
-                : null;
+            ? _selectedCustomerId
+            : null;
         _appliedCustomerId =
             customers.any((item) => item.id == _appliedCustomerId)
-                ? _appliedCustomerId
-                : null;
+            ? _appliedCustomerId
+            : null;
         _isLoadingCustomers = false;
       });
     } on Exception {
@@ -228,19 +229,46 @@ mixin _ConnectionReceiptGallery on State<PageReceiptGallery> {
       _showOverlay = query.trim().isNotEmpty || _selectedDateRange != null;
       _filteredReceipts = _showOverlay
           ? _allReceipts
-              .where(
-                (receipt) =>
-                    _statusFilter.matches(receipt.receiptStatus) &&
-                    ReceiptSearch.matches(
-                      receipt,
-                      query,
-                      from: _selectedDateRange?.start,
-                      through: _selectedDateRange?.end,
-                    ),
-              )
-              .toList()
+                .where(
+                  (receipt) =>
+                      _statusFilter.matches(receipt.receiptStatus) &&
+                      ReceiptSearch.matches(
+                        receipt,
+                        query,
+                        from: _selectedDateRange?.start,
+                        through: _selectedDateRange?.end,
+                      ),
+                )
+                .toList()
           : [];
     });
+  }
+
+  bool _openingCorrection = false;
+
+  Future<void> _correctReceipt(ModelReceipt summary) async {
+    if (_readOnly || _exporting || _openingCorrection) return;
+    _openingCorrection = true;
+    try {
+      final detail = await _receiptApiService.getReceiptDetail(summary.id);
+      if (!mounted) return;
+      final saved = await showDialog<Object>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ReceiptEditDialog(id: summary.id, detail: detail),
+      );
+      if (saved != null && mounted) await _loadReceipts();
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Fiş açılamadı. Lütfen tekrar deneyin.'),
+          ),
+        );
+      }
+    } finally {
+      _openingCorrection = false;
+    }
   }
 
   Future<void> _openDetails(ModelReceipt summary) async {

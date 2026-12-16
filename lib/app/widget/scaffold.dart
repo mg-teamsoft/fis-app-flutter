@@ -1,7 +1,7 @@
 import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/widget/appbar.dart';
 import 'package:fis_app_flutter/app/widget/bottombar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class WidgetScaffold extends StatelessWidget {
   const WidgetScaffold({

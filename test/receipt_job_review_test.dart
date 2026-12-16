@@ -5,17 +5,18 @@ import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
 import 'package:fis_app_flutter/feature/page/receipt_result_page.dart';
 import 'package:fis_app_flutter/model/receipt_flow_models.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   late Directory directory;
   late XFile image;
   setUp(() async {
-    directory =
-        await Directory.systemTemp.createTemp('receipt_job_review_test');
+    directory = await Directory.systemTemp.createTemp(
+      'receipt_job_review_test',
+    );
     final file = await File('${directory.path}/receipt.jpg').writeAsBytes(
       img.encodeJpg(img.Image(width: 100, height: 200)),
     );
@@ -27,42 +28,43 @@ void main() {
     (
       name: 'true',
       fields: <String, dynamic>{'needsReview': true},
-      wrapped: false
+      wrapped: false,
     ),
     (
       name: 'false',
       fields: <String, dynamic>{'needsReview': false},
-      wrapped: false
+      wrapped: false,
     ),
     (
       name: 'null',
       fields: <String, dynamic>{'needsReview': null},
-      wrapped: false
+      wrapped: false,
     ),
     (name: 'missing', fields: <String, dynamic>{}, wrapped: false),
     (
       name: 'completed',
       fields: <String, dynamic>{'processingStatus': 'COMPLETED'},
-      wrapped: false
+      wrapped: false,
     ),
     (
       name: 'review required',
       fields: <String, dynamic>{'processingStatus': 'REVIEW_REQUIRED'},
-      wrapped: true
+      wrapped: true,
     ),
     (
       name: 'invalid',
       fields: <String, dynamic>{'needsReview': 'false'},
-      wrapped: false
+      wrapped: false,
     ),
     (
       name: 'nested job',
       fields: <String, dynamic>{'needsReview': true},
-      wrapped: true
+      wrapped: true,
     ),
   ]) {
-    testWidgets('done job handles needsReview ${scenario.name}',
-        (tester) async {
+    testWidgets('done job handles needsReview ${scenario.name}', (
+      tester,
+    ) async {
       var queries = 0;
       final response = <String, dynamic>{
         'status': 'done',
@@ -137,8 +139,9 @@ void main() {
     });
   }
 
-  testWidgets('background S3 download error is displayed and stops polling',
-      (tester) async {
+  testWidgets('background S3 download error is displayed and stops polling', (
+    tester,
+  ) async {
     var queries = 0;
     final interceptor = InterceptorsWrapper(
       onRequest: (options, handler) {
@@ -157,8 +160,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeApp.light,
-        home:
-            PageReceiptResult(items: [SelectedItem(image)..jobId = 'test-job']),
+        home: PageReceiptResult(
+          items: [SelectedItem(image)..jobId = 'test-job'],
+        ),
       ),
     );
     await tester.pump();

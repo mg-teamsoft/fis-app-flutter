@@ -11,7 +11,11 @@ class _ItemState {
   bool? needsReview;
   ReceiptStatus jobState = const ReceiptStatus();
 
+  DocumentDisposition disposition = const DocumentDisposition();
+  bool get discarded => disposition.discarded;
+
   String? get reviewNotice {
+    if (discarded) return null;
     if (status != StatusType.done.name) return null;
     if (jobState.processingStatus == 'REVIEW_REQUIRED') {
       return 'Fiş bilgilerini kontrol edin';

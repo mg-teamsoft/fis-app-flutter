@@ -1,12 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class AppLocalization {
-  static final Iterable<LocalizationsDelegate<dynamic>> _delegates = [
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-  ];
+  static const Iterable<LocalizationsDelegate<dynamic>> _delegates =
+      GlobalMaterialLocalizations.delegates;
 
   static final List<Locale> _supportedLocales = [
     const Locale('en'),

@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:fis_app_flutter/core/theme/extension.dart';
 import 'package:fis_app_flutter/core/theme/typography.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 enum ReceiptAction { capture, pick }
@@ -34,8 +34,7 @@ class PermissionService {
       await _showGoToSettingsDialog(
         ctx,
         title: 'Kamera izni gerekli',
-        message:
-            'Kamera ile fiş fotoğrafı çekebilmek için ayarlardan kamera izni vermelisiniz.',
+        message: 'Kamera ile fiş fotoğrafı çekebilmek için ayarlardan kamera izni vermelisiniz.',
       );
       return false;
     }
@@ -55,8 +54,7 @@ class PermissionService {
       await _showGoToSettingsDialog(
         ctx,
         title: 'Kamera izni gerekli',
-        message:
-            'Kamera ile fiş fotoğrafı çekebilmek için ayarlardan kamera izni vermelisiniz.',
+        message: 'Kamera ile fiş fotoğrafı çekebilmek için ayarlardan kamera izni vermelisiniz.',
       );
       return false;
     }
@@ -86,8 +84,7 @@ class PermissionService {
         await _showGoToSettingsDialog(
           ctx,
           title: 'Fotoğraflar izni gerekli',
-          message:
-              'Galeriden fiş seçebilmek için ayarlardan fotoğraflar izni vermelisiniz.',
+          message: 'Galeriden fiş seçebilmek için ayarlardan fotoğraflar izni vermelisiniz.',
         );
         return false;
       }
@@ -96,7 +93,8 @@ class PermissionService {
       // ANDROID
       // Try the modern photos permission first (Android 13+).
       var st = await Permission
-          .photos.status; // on <=12 this usually returns denied/unsupported
+          .photos
+          .status; // on <=12 this usually returns denied/unsupported
       if (st.isGranted) return true;
 
       var req = await Permission.photos.request();
@@ -118,8 +116,7 @@ class PermissionService {
         await _showGoToSettingsDialog(
           ctx,
           title: 'Depolama izni gerekli',
-          message:
-              'Galeriden fiş seçebilmek için ayarlardan depolama izni vermelisiniz.',
+          message: 'Galeriden fiş seçebilmek için ayarlardan depolama izni vermelisiniz.',
         );
         return false;
       }

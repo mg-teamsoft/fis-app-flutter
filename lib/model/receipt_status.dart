@@ -1,7 +1,10 @@
+import 'package:fis_app_flutter/model/document_disposition.dart';
+
 /// Server-owned processing and export state. Missing legacy state stays unknown.
 class ReceiptStatus {
   const ReceiptStatus({
     this.processingStatus,
+    this.disposition = const DocumentDisposition(),
     this.exportStatus = 'UNKNOWN',
     this.canExport = false,
     this.hasEligibility = false,
@@ -13,20 +16,29 @@ class ReceiptStatus {
     this.exportAttemptCount = 0,
   });
 
-  factory ReceiptStatus.fromJson(Map<String, dynamic> json) => ReceiptStatus(
-        processingStatus: json['processingStatus']?.toString(),
-        exportStatus: json['exportStatus']?.toString() ?? 'UNKNOWN',
-        canExport: json['canExport'] == true,
-        hasEligibility: json['canExport'] is bool,
-        cannotExportReason: json['cannotExportReason']?.toString(),
-        processingError: ReceiptStatusError.parse(json['processingError']),
-        exportError: ReceiptStatusError.parse(json['exportError']),
-        processedAt: DateTime.tryParse(json['processedAt']?.toString() ?? ''),
-        exportedAt: DateTime.tryParse(json['exportedAt']?.toString() ?? ''),
-        exportAttemptCount: (json['exportAttemptCount'] is num)
-            ? (json['exportAttemptCount'] as num).toInt()
-            : 0,
-      );
+  factory ReceiptStatus.fromJson(Map<String, dynamic> json) {
+    final data = scanResponseData(json);
+    final disposition = DocumentDisposition.fromJson(data);
+    return ReceiptStatus(
+      disposition: disposition,
+      processingStatus: disposition.discarded
+          ? 'REJECTED'
+          : data['processingStatus']?.toString(),
+      exportStatus: data['exportStatus']?.toString() ?? 'UNKNOWN',
+      canExport: !disposition.discarded && data['canExport'] == true,
+      hasEligibility: data['canExport'] is bool,
+      cannotExportReason: data['cannotExportReason']?.toString(),
+      processingError: ReceiptStatusError.parse(data['processingError']),
+      exportError: ReceiptStatusError.parse(data['exportError']),
+      processedAt: DateTime.tryParse(data['processedAt']?.toString() ?? ''),
+      exportedAt: DateTime.tryParse(data['exportedAt']?.toString() ?? ''),
+      exportAttemptCount: (data['exportAttemptCount'] is num)
+          ? (data['exportAttemptCount'] as num).toInt()
+          : 0,
+    );
+  }
+  final DocumentDisposition disposition;
+  bool get discarded => disposition.discarded;
   final String? processingStatus;
   final String exportStatus;
   final bool canExport;
@@ -41,6 +53,7 @@ class ReceiptStatus {
   // The explicit legacy-history reason permits manual selection with consent.
   // Other validation failures and uncertain write outcomes remain blocked.
   bool get selectable =>
+      !discarded &&
       processingStatus == 'COMPLETED' &&
       ((canExport &&
               (exportStatus == 'NOT_EXPORTED' ||
@@ -49,26 +62,30 @@ class ReceiptStatus {
           (hasEligibility &&
               exportStatus == 'UNKNOWN' &&
               cannotExportReason == 'EXPORT_UNKNOWN'));
-  String get processingLabel =>
-      const {
-        'PENDING': 'Bekliyor',
-        'PROCESSING': 'İşleniyor',
-        'COMPLETED': 'Başarıyla işlendi',
-        'REVIEW_REQUIRED': 'Kontrol gerekli',
-        'FAILED': 'İşleme hatası',
-      }[processingStatus] ??
-      'İşleme durumu bilinmiyor';
-  String get exportLabel =>
-      const {
-        'NOT_EXPORTED': 'Aktarılmadı',
-        'EXPORTING': 'Aktarılıyor',
-        'EXPORTED': "Excel'e aktarıldı",
-        'FAILED': 'Aktarım hatası',
-        'UNKNOWN': 'Eski aktarım geçmişi bilinmiyor',
-        'OUTCOME_UNKNOWN': 'Son aktarım sonucu belirsiz',
-      }[exportStatus] ??
-      'Aktarım durumu belirsiz';
-  String get unavailableMessage => !hasEligibility
+  String get processingLabel => discarded
+      ? 'Elendi'
+      : const {
+              'PENDING': 'Bekliyor',
+              'PROCESSING': 'İşleniyor',
+              'COMPLETED': 'Başarıyla işlendi',
+              'REVIEW_REQUIRED': 'Kontrol gerekli',
+              'FAILED': 'İşleme hatası',
+            }[processingStatus] ??
+            'İşleme durumu bilinmiyor';
+  String get exportLabel => discarded
+      ? 'Aktarılmaz'
+      : const {
+              'NOT_EXPORTED': 'Aktarılmadı',
+              'EXPORTING': 'Aktarılıyor',
+              'EXPORTED': "Excel'e aktarıldı",
+              'FAILED': 'Aktarım hatası',
+              'UNKNOWN': 'Eski aktarım geçmişi bilinmiyor',
+              'OUTCOME_UNKNOWN': 'Son aktarım sonucu belirsiz',
+            }[exportStatus] ??
+            'Aktarım durumu belirsiz';
+  String get unavailableMessage => discarded
+      ? disposition.userMessage
+      : !hasEligibility
       ? 'Güncel aktarım uygunluğu doğrulanamadı. Listeyi yenileyin.'
       : receiptErrorMessage(
           cannotExportReason ??
@@ -109,17 +126,13 @@ String receiptErrorMessage(String? code) =>
       'PROCESSING_NOT_COMPLETED': 'Fiş işlemesi ve doğrulaması tamamlanmadı.',
       'EXPORT_EXPORTED': 'Bu fiş daha önce Excel’e aktarıldı.',
       'EXPORT_EXPORTING': 'Aktarım devam ediyor. Durum doğrulanmalıdır.',
-      'EXPORT_UNKNOWN':
-          'Eski aktarım geçmişi bilinmiyor. Güncel aktarım uygunluğunu kontrol edin.',
+      'EXPORT_UNKNOWN': 'Eski aktarım geçmişi bilinmiyor. Güncel aktarım uygunluğunu kontrol edin.',
       'RULE_VIOLATION': 'Kullanıcı aktarım kuralları bu fişe izin vermiyor.',
       'NOT_FOUND': 'Fiş bulunamadı veya erişim izniniz yok.',
       'STATE_CHANGED': 'Fiş değişti. Güncel durumunu kontrol edin.',
-      'WORKBOOK_BUSY':
-          'Başka bir aktarım devam ediyor veya çalışma kitabı kilitli. Listeyi yenileyin.',
-      'EXPORT_FAILED':
-          'Excel yazımı başarısız. Güncel uygunluğu doğrulandıktan sonra tekrar seçebilirsiniz.',
-      'EXPORT_OUTCOME_UNKNOWN':
-          'Aktarım sonucu doğrulanamadı. Tekrar göndermeden önce durum doğrulanmalıdır.',
+      'WORKBOOK_BUSY': 'Başka bir aktarım devam ediyor veya çalışma kitabı kilitli. Listeyi yenileyin.',
+      'EXPORT_FAILED': 'Excel yazımı başarısız. Güncel uygunluğu doğrulandıktan sonra tekrar seçebilirsiniz.',
+      'EXPORT_OUTCOME_UNKNOWN': 'Aktarım sonucu doğrulanamadı. Tekrar göndermeden önce durum doğrulanmalıdır.',
       'BATCH_STOPPED': 'Çalışma kitabı hatası nedeniyle bu fiş işlenmedi.',
       'PROCESSING_FAILED': 'Fiş işlenemedi. Bilgileri inceleyip düzeltin.',
     }[code] ??
@@ -134,13 +147,19 @@ enum ReceiptFilter {
 
   const ReceiptFilter(this.label);
   final String label;
-  bool matches(ReceiptStatus state) => switch (this) {
+  bool matches(ReceiptStatus state) =>
+      !state.discarded &&
+      switch (this) {
         all => true,
         eligible => state.selectable,
         review => state.processingStatus == 'REVIEW_REQUIRED',
-        errors => state.processingStatus == 'FAILED' ||
-            const ['FAILED', 'UNKNOWN', 'OUTCOME_UNKNOWN']
-                .contains(state.exportStatus),
+        errors =>
+          state.processingStatus == 'FAILED' ||
+              const [
+                'FAILED',
+                'UNKNOWN',
+                'OUTCOME_UNKNOWN',
+              ].contains(state.exportStatus),
         exported => state.exportStatus == 'EXPORTED',
       };
 }

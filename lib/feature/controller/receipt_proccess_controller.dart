@@ -187,14 +187,33 @@ mixin _ConnectionReceiptProcess on State<PageReceiptProcess> {
         );
 
         // 4) start processing by key
-        item.jobId = await _jobs.startByKey(init.key, mime: mime);
+        final result = await _jobs.startByKeyResult(init.key, mime: mime);
+        item.result = result;
+        final disposition = DocumentDisposition.fromJson(result);
+        if (disposition.discarded) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(disposition.userMessage)),
+            );
+          }
+          continue;
+        }
+        item.jobId = result['jobId']?.toString();
       }
 
-      if (!mounted || items.every((item) => item.jobId == null)) return;
+      if (!mounted || items.every((item) => item.jobId?.isEmpty ?? true)) {
+        return;
+      }
       await Navigator.pushNamed<void>(
         context,
         '/receipt/results',
-        arguments: items,
+        arguments: items
+            .where(
+              (item) =>
+                  (item.jobId?.isNotEmpty ?? false) &&
+                  !DocumentDisposition.fromJson(item.result ?? {}).discarded,
+            )
+            .toList(),
       );
       // Results may have cleared this route during a successful submission.
       await WidgetsBinding.instance.endOfFrame;

@@ -3,7 +3,7 @@ part of '../page/settings_page.dart';
 final class _SettingsView extends StatelessWidget {
   const _SettingsView({
     required this.moneyUnit,
-    required VoidCallback onChanged,
+    required this._onChanged,
     required this.settingsService,
     required this.minLimitController,
     required this.maxLimitController,
@@ -21,7 +21,7 @@ final class _SettingsView extends StatelessWidget {
     required this.suppressChanges,
     required this.loading,
     required this.saveSettings,
-  }) : _onChanged = onChanged;
+  });
 
   final SettingsService settingsService;
   final TextEditingController minLimitController;

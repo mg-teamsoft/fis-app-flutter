@@ -1,12 +1,13 @@
 import 'package:fis_app_flutter/app/widget/bottombar.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   for (final width in [390.0, 784.0]) {
     for (final scale in [1.0, 1.5, 3.0]) {
-      testWidgets('bottom bar fits width=$width textScale=$scale',
-          (tester) async {
+      testWidgets('bottom bar fits width=$width textScale=$scale', (
+        tester,
+      ) async {
         await tester.binding.setSurfaceSize(Size(width, 900));
         addTearDown(() => tester.binding.setSurfaceSize(null));
         var cameraTaps = 0;

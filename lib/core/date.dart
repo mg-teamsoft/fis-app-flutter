@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 abstract class CoreDate {
   CoreDate._();
@@ -8,8 +8,7 @@ abstract class CoreDate {
   static String dateController({
     required DateTime date,
     required Locale locale,
-  }) =>
-      _Date.dateController(date: date, locale: locale);
+  }) => _Date.dateController(date: date, locale: locale);
 
   /// return bool value if date is not future.
   static bool isNotFuture(DateTime date) => _Date.isNotFuture(date);
@@ -33,14 +32,22 @@ abstract class CoreDate {
 class _Date {
   _Date._();
 
-  static final DateFormat _formatTR =
-      DateFormat('dd.MM.yyyy HH:mm:ss.SSS', 'tr_TR');
-  static final DateFormat _formatUK =
-      DateFormat('dd/MM/yyyy HH:mm:ss.SSS', 'en_GB');
-  static final DateFormat _formatUS =
-      DateFormat('MM/dd/yyyy hh:mm:ss.SSS a', 'en_US');
-  static final DateFormat _us24HourFormat =
-      DateFormat('MM/dd/yyyy HH:mm:ss.SSS', 'en_US');
+  static final DateFormat _formatTR = DateFormat(
+    'dd.MM.yyyy HH:mm:ss.SSS',
+    'tr_TR',
+  );
+  static final DateFormat _formatUK = DateFormat(
+    'dd/MM/yyyy HH:mm:ss.SSS',
+    'en_GB',
+  );
+  static final DateFormat _formatUS = DateFormat(
+    'MM/dd/yyyy hh:mm:ss.SSS a',
+    'en_US',
+  );
+  static final DateFormat _us24HourFormat = DateFormat(
+    'MM/dd/yyyy HH:mm:ss.SSS',
+    'en_US',
+  );
 
   static String formatTR(DateTime date) {
     return _formatTR.format(date);

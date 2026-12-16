@@ -6,6 +6,7 @@ import 'package:fis_app_flutter/app/config/api_config.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
 import 'package:fis_app_flutter/app/services/s3_upload_service.dart';
 import 'package:fis_app_flutter/app/utils/checksum_utils.dart';
+import 'package:fis_app_flutter/model/document_disposition.dart';
 import 'package:fis_app_flutter/model/quick_scan.dart';
 import 'package:flutter/foundation.dart';
 
@@ -29,9 +30,8 @@ abstract class QuickScanGateway {
 /// A gateway is bound to exactly one authenticated session. The interceptor
 /// rejects a request if the token changed, including between async awaits.
 class QuickScanApi implements QuickScanGateway {
-  QuickScanApi(this.token, {Dio? dio, Dio? uploadDio})
-      : _dio = dio ?? ApiClient().dio,
-        _uploadDio = uploadDio;
+  QuickScanApi(this.token, {Dio? dio, this._uploadDio})
+    : _dio = dio ?? ApiClient().dio;
   final String token;
   final _cancel = CancelToken();
   Options get options => Options(extra: {'requiredSessionToken': token});
@@ -97,12 +97,14 @@ class QuickScanApi implements QuickScanGateway {
     }
     if (_cancel.isCancelled) throw _cancel.cancelError!;
     final headers = data['headers'] is Map
-        ? (data['headers'] as Map)
-            .map((k, v) => MapEntry(k.toString(), v.toString()))
+        ? (data['headers'] as Map).map(
+            (k, v) => MapEntry(k.toString(), v.toString()),
+          )
         : <String, String>{};
     // Init may omit headers; the known prepared format must still be sent.
-    if (!headers.keys
-        .any((key) => key.toLowerCase() == HttpHeaders.contentTypeHeader)) {
+    if (!headers.keys.any(
+      (key) => key.toLowerCase() == HttpHeaders.contentTypeHeader,
+    )) {
       headers[HttpHeaders.contentTypeHeader] = 'image/jpeg';
     }
     try {
@@ -117,15 +119,16 @@ class QuickScanApi implements QuickScanGateway {
     } on DioException catch (error) {
       error.requestOptions.extra['quickScanStage'] = 'S3_PUT';
       final body = error.response?.data?.toString() ?? '';
-      final s3Code =
-          RegExp('<Code>([A-Za-z0-9_]+)</Code>').firstMatch(body)?.group(1);
+      final s3Code = RegExp('<Code>([A-Za-z0-9_]+)</Code>')
+          .firstMatch(body)
+          ?.group(1);
       final reason = body.contains('<HeadersNotSigned>')
           ? 'UNSIGNED_HEADERS'
           : body.contains('not authorized to perform: s3:PutObject')
-              ? 'PUTOBJECT_PERMISSION'
-              : body.contains('explicit deny')
-                  ? 'EXPLICIT_DENY'
-                  : 'UNSPECIFIED';
+          ? 'PUTOBJECT_PERMISSION'
+          : body.contains('explicit deny')
+          ? 'EXPLICIT_DENY'
+          : 'UNSPECIFIED';
       debugPrint(
         'quick_scan.s3_put_failed scan=${scan.clientScanId} http=${error.response?.statusCode ?? 0} type=${error.type.name} code=${s3Code ?? "UNAVAILABLE"} reason=$reason',
       );
@@ -140,12 +143,16 @@ class QuickScanApi implements QuickScanGateway {
     return key;
   }
 
-  QuickJob _job(Map<String, dynamic>? data) {
-    if (data?['job'] is! Map) {
+  QuickJob _job(Map<String, dynamic>? data, {String? fallbackId}) {
+    if (data == null) throw const FormatException('INVALID_JOB_RESPONSE');
+    final normalized = scanResponseData(data);
+    final job = QuickJob({
+      'jobId': ?fallbackId,
+      ...normalized,
+    });
+    if (job.id.isEmpty && !job.discarded) {
       throw const FormatException('INVALID_JOB_RESPONSE');
     }
-    final job = QuickJob(Map<String, dynamic>.from(data!['job'] as Map));
-    if (job.id.isEmpty) throw const FormatException('INVALID_JOB_RESPONSE');
     return job;
   }
 
@@ -167,8 +174,12 @@ class QuickScanApi implements QuickScanGateway {
       cancelToken: _cancel,
     );
     final job = _job(response.data);
-    if (job.clientScanId != scan.clientScanId ||
-        job.data['scanMode'] != 'QUICK') {
+    if ((!job.discarded &&
+            (job.clientScanId != scan.clientScanId ||
+                job.data['scanMode'] != 'QUICK')) ||
+        (job.discarded &&
+            job.clientScanId != null &&
+            job.clientScanId != scan.clientScanId)) {
       throw const FormatException('JOB_IDENTITY_MISMATCH');
     }
     return job;
@@ -176,13 +187,13 @@ class QuickScanApi implements QuickScanGateway {
 
   @override
   Future<QuickJob> getJob(String id) async => _job(
-        (await _dio.get<Map<String, dynamic>>(
-          '/api/job/${Uri.encodeComponent(id)}',
-          options: options,
-          cancelToken: _cancel,
-        ))
-            .data,
-      );
+    (await _dio.get<Map<String, dynamic>>(
+      '/api/job/${Uri.encodeComponent(id)}',
+      options: options,
+      cancelToken: _cancel,
+    )).data,
+    fallbackId: id,
+  );
   @override
   Future<List<QuickJob>> listJobs(int page) async {
     final response = await _dio.get<Map<String, dynamic>>(
@@ -207,13 +218,12 @@ class QuickScanApi implements QuickScanGateway {
 
   @override
   Future<QuickJob> retryJob(String id) async => _job(
-        (await _dio.post<Map<String, dynamic>>(
-          '/api/job/${Uri.encodeComponent(id)}/retry',
-          options: options,
-          cancelToken: _cancel,
-        ))
-            .data,
-      );
+    (await _dio.post<Map<String, dynamic>>(
+      '/api/job/${Uri.encodeComponent(id)}/retry',
+      options: options,
+      cancelToken: _cancel,
+    )).data,
+  );
   @override
   Future<bool> receiptConfirmed(String id) async {
     final response = await _dio.get<Map<String, dynamic>>(
@@ -228,6 +238,6 @@ class QuickScanApi implements QuickScanGateway {
 }
 
 Map<String, String> _imageChecksums(Uint8List bytes) => {
-      'sha256': sha256.convert(bytes).toString(),
-      'crc32': crc32Base64(bytes),
-    };
+  'sha256': sha256.convert(bytes).toString(),
+  'crc32': crc32Base64(bytes),
+};

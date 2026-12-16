@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
 import 'package:fis_app_flutter/app/services/receipt_api_service.dart';
+import 'package:fis_app_flutter/model/document_disposition.dart';
 import 'package:fis_app_flutter/model/receipt_export.dart';
 import 'package:fis_app_flutter/model/receipt_status.dart';
 import 'package:fis_app_flutter/model/vat_detail.dart';
@@ -14,6 +15,11 @@ class ExcelService {
   String? get lastWriteMessage => _lastWriteMessage;
 
   Future<bool> pushReceipt(String key, Map<String, dynamic> receiptJson) async {
+    final disposition = DocumentDisposition.fromJson(receiptJson);
+    if (disposition.discarded) {
+      _lastWriteMessage = disposition.userMessage;
+      return false;
+    }
     if (_writing || _blockedKeys.contains(key)) {
       _lastWriteMessage =
           'Fişin güncel aktarım durumunu Fişler sayfasından kontrol edin.';
@@ -32,8 +38,10 @@ class ExcelService {
         'key': key,
         'receiptJson': normalizedReceipt,
       };
-      final res = await _api.dio
-          .post<Map<String, dynamic>>('/api/excel/write', data: payload);
+      final res = await _api.dio.post<Map<String, dynamic>>(
+        '/api/excel/write',
+        data: payload,
+      );
       final data = res.data ?? const <String, dynamic>{};
       _lastWriteMessage = data['status'] == 'success'
           ? null
@@ -45,12 +53,14 @@ class ExcelService {
       _lastWriteMessage = report?.busy ?? false
           ? receiptErrorMessage('WORKBOOK_BUSY')
           : report != null && report.results.isNotEmpty
-              ? report.results.first.userMessage
-              : receiptErrorMessage('EXPORT_OUTCOME_UNKNOWN');
+          ? report.results.first.userMessage
+          : receiptErrorMessage('EXPORT_OUTCOME_UNKNOWN');
       // The write may have persisted. Refresh, and leave retry to saved receipts.
       try {
         await ReceiptApiService().listReceipts();
-      } on Exception {/* Remain uncertain. */}
+      } on Exception {
+        /* Remain uncertain. */
+      }
       _lastWriteMessage =
           '$_lastWriteMessage Fişler sayfasındaki güncel kaydı kontrol edin.';
       _blockedKeys.add(key);
@@ -73,13 +83,14 @@ class ExcelService {
     );
     if (vatAmount != null) normalized['kdvAmount'] = vatAmount;
 
-    final vatRate =
-        _parseNumber(normalized['vatRate'] ?? normalized['kdvRate']);
+    final vatRate = _parseNumber(
+      normalized['vatRate'] ?? normalized['kdvRate'],
+    );
     final transactionType = normalized['transactionType'];
     if (transactionType is String) {
       normalized['transactionType'] = <String, dynamic>{
         'type': transactionType,
-        if (vatRate != null) 'kdvRate': vatRate,
+        'kdvRate': ?vatRate,
       };
     } else if (transactionType is Map) {
       final normalizedType = Map<String, dynamic>.from(transactionType);
@@ -136,14 +147,14 @@ class ExcelService {
       final normalizedCustomerUserId = customerUserId?.trim();
       final res =
           normalizedCustomerUserId == null || normalizedCustomerUserId.isEmpty
-              ? await _api.dio.get<Map<String, dynamic>>('/api/excel/files')
-              : await _api.dio.post<Map<String, dynamic>>(
-                  '/api/supervisor/customers/excel/files',
-                  data: {'customerUserId': normalizedCustomerUserId},
-                );
+          ? await _api.dio.get<Map<String, dynamic>>('/api/excel/files')
+          : await _api.dio.post<Map<String, dynamic>>(
+              '/api/supervisor/customers/excel/files',
+              data: {'customerUserId': normalizedCustomerUserId},
+            );
       final list =
           (res.data!['files'] as List?)?.cast<Map<String, dynamic>>() ??
-              const [];
+          const [];
       return list;
     } on DioException catch (e) {
       throw Exception('Failed to list Excel files: ${e.message}');
@@ -159,13 +170,13 @@ class ExcelService {
       final normalizedCustomerUserId = customerUserId?.trim();
       final res =
           normalizedCustomerUserId == null || normalizedCustomerUserId.isEmpty
-              ? await _api.dio.get<Map<String, dynamic>>(
-                  '/api/excel/files/$idOrKey/presign',
-                )
-              : await _api.dio.post<Map<String, dynamic>>(
-                  '/api/supervisor/customers/excel/files/$idOrKey/presign',
-                  data: {'customerUserId': normalizedCustomerUserId},
-                );
+          ? await _api.dio.get<Map<String, dynamic>>(
+              '/api/excel/files/$idOrKey/presign',
+            )
+          : await _api.dio.post<Map<String, dynamic>>(
+              '/api/supervisor/customers/excel/files/$idOrKey/presign',
+              data: {'customerUserId': normalizedCustomerUserId},
+            );
       return res.data!['url'] as String;
     } on DioException catch (e) {
       throw Exception('Failed to get presigned URL: ${e.message}');

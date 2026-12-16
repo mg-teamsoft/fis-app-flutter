@@ -2,7 +2,7 @@ import 'package:fis_app_flutter/app/import/theme.dart';
 import 'package:fis_app_flutter/feature/page/receipt_result_page.dart';
 import 'package:fis_app_flutter/feature/widget/vat/vat_editor.dart';
 import 'package:fis_app_flutter/model/vat_detail.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 part '../controller/receipt_table_controller.dart';
 part '../view/receip_table_view.dart';
@@ -40,7 +40,16 @@ class _PageReceiptTableState extends State<PageReceiptTable>
           _editedFields.add('vatBreakdown');
           _vatRows = rows;
           _current['vatBreakdown'] = rows;
-          _onScalarChanged();
+          final rateText = rows.length > 1
+              ? '0'
+              : rows.isEmpty
+              ? ''
+              : _fmtVatRate(rows.single['vatRate']);
+          if (_vatRate.text == rateText) {
+            _onScalarChanged();
+          } else {
+            _vatRate.text = rateText;
+          }
         },
       ),
     );

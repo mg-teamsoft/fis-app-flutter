@@ -1,5 +1,5 @@
 import 'package:fis_app_flutter/app/import/theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 part '../controller/about_controller.dart';
 part '../view/about_view.dart';

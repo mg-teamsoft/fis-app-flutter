@@ -45,8 +45,9 @@ mixin _NotificationController on State<PageNotification> {
     });
 
     try {
-      final notifications =
-          await _notificationService.fetchNotifications(page: _currentPage);
+      final notifications = await _notificationService.fetchNotifications(
+        page: _currentPage,
+      );
       if (!mounted) return;
       setState(() {
         _notifications = notifications;
@@ -71,8 +72,9 @@ mixin _NotificationController on State<PageNotification> {
 
     try {
       final nextPage = _currentPage + 1;
-      final newNotifications =
-          await _notificationService.fetchNotifications(page: nextPage);
+      final newNotifications = await _notificationService.fetchNotifications(
+        page: nextPage,
+      );
       if (!mounted) return;
       setState(() {
         _currentPage = nextPage;
@@ -95,16 +97,18 @@ mixin _NotificationController on State<PageNotification> {
   }
 
   Future<void> _handleNotificationTap(NotificationModel notification) async {
-    // 1. OKUNMA DURUMU GÜNCELLEMESİ (Sadece okunmamışsa çalışır)
-    if (notification.isUnread && notification.id.trim().isNotEmpty) {
-      await _markNotificationAsReadOptimistically(notification);
-    }
-
-    // 2. YÖNLENDİRME MANTIĞI (Okunmuş olsa bile her tıklamada çalışır)
+    await _handleNotificationRead(notification);
+    if (!mounted) return;
     _navigateToTarget(notification);
   }
 
-// Okunma durumunu yöneten yardımcı fonksiyon
+  Future<void> _handleNotificationRead(NotificationModel notification) async {
+    if (notification.isUnread && notification.id.trim().isNotEmpty) {
+      await _markNotificationAsReadOptimistically(notification);
+    }
+  }
+
+  // Okunma durumunu yöneten yardımcı fonksiyon
   Future<void> _markNotificationAsReadOptimistically(
     NotificationModel notification,
   ) async {
@@ -120,8 +124,9 @@ mixin _NotificationController on State<PageNotification> {
 
     _notificationService.decrementUnreadCount();
 
-    await _notificationService
-        .markAsRead([notification.id]).catchError((Object e) {
+    await _notificationService.markAsRead([notification.id]).catchError((
+      Object e,
+    ) {
       // Hata durumunda Rollback işlemleri
       _notificationService.incrementUnreadCount();
       if (!mounted) return;
@@ -148,7 +153,7 @@ mixin _NotificationController on State<PageNotification> {
     });
   }
 
-// Yönlendirmeyi yöneten yardımcı fonksiyon
+  // Yönlendirmeyi yöneten yardımcı fonksiyon
   void _navigateToTarget(NotificationModel notification) {
     if (notification.actionType == null || notification.actionType!.isEmpty) {
       return;
@@ -159,16 +164,12 @@ mixin _NotificationController on State<PageNotification> {
     switch (notification.actionType) {
       case 'CONTACT_INVITE':
         if (screen != null) {
-          unawaited(
-            Navigator.pushNamed(context, screen, arguments: {'tab': 2}),
-          );
+          Navigator.pushNamed(context, screen, arguments: {'tab': 2});
         }
 
       case 'EXCEL_UPDATE':
         if (screen != null) {
-          unawaited(
-            Navigator.pushNamed(context, screen),
-          );
+          Navigator.pushNamed(context, screen);
         }
 
       default:

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:fis_app_flutter/app/services/api_client.dart';
 import 'package:fis_app_flutter/feature/model/receipt_detail_model.dart';
 import 'package:fis_app_flutter/feature/model/receipt_model.dart';
+import 'package:fis_app_flutter/model/document_disposition.dart';
 import 'package:fis_app_flutter/model/receipt_export.dart';
 
 class ReceiptApiService {
@@ -48,6 +49,8 @@ class ReceiptApiService {
     String id,
     Map<String, dynamic> payload,
   ) async {
+    final disposition = DocumentDisposition.fromJson(payload);
+    if (disposition.discarded) throw FormatException(disposition.userMessage);
     final response = await _dio.patch<Map<String, dynamic>>(
       '/api/receipts/$id',
       data: payload,
@@ -92,16 +95,16 @@ class ReceiptApiService {
     final normalizedCustomerId = customerId?.trim();
     final response =
         normalizedCustomerId == null || normalizedCustomerId.isEmpty
-            ? await _dio.get<dynamic>(
-                '/api/receipts/listReceiptListItems',
-                queryParameters: month == null
-                    ? null
-                    : {'year': month.year, 'month': month.month},
-              )
-            : await _dio.post<dynamic>(
-                '/api/supervisor/customers/receipts',
-                data: {'customerUserId': normalizedCustomerId},
-              );
+        ? await _dio.get<dynamic>(
+            '/api/receipts/listReceiptListItems',
+            queryParameters: month == null
+                ? null
+                : {'year': month.year, 'month': month.month},
+          )
+        : await _dio.post<dynamic>(
+            '/api/supervisor/customers/receipts',
+            data: {'customerUserId': normalizedCustomerId},
+          );
 
     final receipts = _mapReceiptListResponse(response);
     // Legacy list responses cannot authorize export. Ask the detail API once.
@@ -144,6 +147,7 @@ class ReceiptApiService {
 
       return items
           .whereType<Map<String, dynamic>>()
+          .where((item) => !DocumentDisposition.fromJson(item).discarded)
           .map((item) => ModelReceipt.fromJson(Map<String, dynamic>.from(item)))
           .toList();
     }
@@ -158,11 +162,11 @@ class ReceiptApiService {
     final normalizedCustomerUserId = customerUserId?.trim();
     final response =
         normalizedCustomerUserId == null || normalizedCustomerUserId.isEmpty
-            ? await _dio.get<dynamic>('/api/receipts/$id')
-            : await _dio.post<dynamic>(
-                '/api/supervisor/customers/receipts/$id',
-                data: {'customerUserId': normalizedCustomerUserId},
-              );
+        ? await _dio.get<dynamic>('/api/receipts/$id')
+        : await _dio.post<dynamic>(
+            '/api/supervisor/customers/receipts/$id',
+            data: {'customerUserId': normalizedCustomerUserId},
+          );
 
     if (response.statusCode == 200) {
       final dynamic body = response.data is String
@@ -187,6 +191,8 @@ class ReceiptApiService {
   Future<Map<String, dynamic>> createReceipt(
     Map<String, dynamic> payload,
   ) async {
+    final disposition = DocumentDisposition.fromJson(payload);
+    if (disposition.discarded) throw FormatException(disposition.userMessage);
     final res = await _dio.post<dynamic>('/api/receipts', data: payload);
 
     if (res.data is Map) {

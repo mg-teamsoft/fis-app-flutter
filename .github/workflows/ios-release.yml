@@ -9,6 +9,8 @@ jobs:
   deploy-ios:
     name: iOS Build & App Store Dağıtımı
     runs-on: macos-26
+    env:
+      PERMISSION_HANDLER_INFO_PLIST: ${{ github.workspace }}/ios/Runner/Info-Prod.plist
 
     steps:
       - name: Kodu GitHub'dan Çek
@@ -68,7 +70,7 @@ jobs:
       - name: Flutter SDK Kurulumu
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.35.1"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
 
@@ -84,10 +86,15 @@ jobs:
           flutter clean
           flutter pub get
 
-      - name: CocoaPods Bağımlılıklarını Kur
+      # İmzalı arşiv ve IPA aşağıdaki Fastlane adımında oluşturulur.
+      - name: Flutter iOS Release Yapılandırmasını Hazırla
         run: |
-          cd ios
-          bundle exec pod install --repo-update
+          flutter build ios --release --config-only \
+            --no-codesign \
+            --build-name="$VERSION_NAME" \
+            --build-number="$VERSION_NUMBER" \
+            --dart-define=ENV=prod \
+            --dart-define=API_BASE_URL=https://api.myfisapp.com
 
       - name: Xcode Release Ayarlarını Doğrula
         run: |
@@ -108,16 +115,6 @@ jobs:
           if not any(target.get("target") == "Runner" and target.get("buildSettings") for target in targets):
               raise SystemExit("Runner Release build settings could not be read")
           PY
-
-      # İmzalı arşiv ve IPA aşağıdaki Fastlane adımında oluşturulur.
-      - name: Flutter iOS Release Yapılandırmasını Hazırla
-        run: |
-          flutter build ios --release --config-only \
-            --no-codesign \
-            --build-name="$VERSION_NAME" \
-            --build-number="$VERSION_NUMBER" \
-            --dart-define=ENV=prod \
-            --dart-define=API_BASE_URL=https://api.myfisapp.com
 
       - name: Fastlane ile İmzala ve App Store Connect'e Yükle
         env:

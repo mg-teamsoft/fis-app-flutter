@@ -38,11 +38,11 @@ mixin _MixinMainLayout on State<MainLayout> {
     '/resetPassword', // 12
   ];
 
-  late final Map<String, Widget Function(BuildContext, Object?)> _pageBuilders =
-      {
-    '/home': (_, __) => const PageHome(),
-    '/about': (_, __) => const PageAbout(),
-    '/accountSettings': (_, __) => const PageAccountSettings(),
+  late final Map<String, Widget Function(BuildContext, Object?)>
+  _pageBuilders = {
+    '/home': (_, _) => const PageHome(),
+    '/about': (_, _) => const PageAbout(),
+    '/accountSettings': (_, _) => const PageAccountSettings(),
     '/connections': (_, args) {
       final initialTab = (args is Map) ? (args['tab'] as int?) : null;
       return PageConnections(initialTabIndex: initialTab);
@@ -51,23 +51,24 @@ mixin _MixinMainLayout on State<MainLayout> {
       final customerId = (args is Map) ? (args['customerId'] as String?) : null;
       return PageExcel(initialCustomerId: customerId);
     },
-    '/receipt': (_, __) => const PageReceipt(),
+    '/receipt': (_, _) => const PageReceipt(),
     '/gallery': (_, args) {
       final customerId = (args is Map) ? (args['customerId'] as String?) : null;
       return PageReceiptGallery(initialCustomerId: customerId);
     },
-    '/settings': (_, __) => const PageSettings(),
+    '/settings': (_, _) => const PageSettings(),
     '/receipt/process': (_, args) {
       final files = (args is List<XFile>) ? args : const <XFile>[];
       return PageReceiptProcess(files: files);
     },
     '/receipt/results': (_, args) {
-      final items =
-          (args is List<SelectedItem>) ? args : const <SelectedItem>[];
+      final items = (args is List<SelectedItem>)
+          ? args
+          : const <SelectedItem>[];
       return PageReceiptResult(items: items);
     },
-    '/receipt/manuel': (_, __) => const PageReceiptManuel(),
-    '/notification': (_, __) => const PageNotification(),
+    '/receipt/manuel': (_, _) => const PageReceiptManuel(),
+    '/notification': (_, _) => const PageNotification(),
     '/resetPassword': (_, args) {
       final isInit = (args is Map<String, dynamic>) && (args['init'] == true);
       return PageResetPassword(init: isInit);
